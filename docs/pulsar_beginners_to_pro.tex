@@ -1,0 +1,303 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{longtable}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue,
+  pdftitle={Apache Pulsar: Beginner to Pro},
+  pdfauthor={Pulsar Lab}
+}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codecomment}{RGB}{0,102,0}
+\definecolor{codestring}{RGB}{160,20,20}
+
+\lstdefinestyle{py}{
+  language=Python,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{codecomment},
+  stringstyle=\color{codestring},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single,
+  framerule=0pt,
+  xleftmargin=0.5em,
+  xrightmargin=0.5em
+}
+
+\title{Apache Pulsar: Beginner to Pro}
+\author{Project Documentation}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{How to Read This Guide}
+
+This guide is designed for three levels at once:
+\begin{itemize}[leftmargin=*]
+  \item Beginner: understand what Pulsar is and why it exists.
+  \item Intermediate: build real producer and consumer systems in Python.
+  \item Advanced: design robust, scalable, production-grade event platforms.
+\end{itemize}
+
+If you are brand new, read from start to finish. If you already build distributed systems, skim Sections 2--4 and focus on Sections 7--13.
+
+\section{What Is Apache Pulsar?}
+
+Apache Pulsar is a distributed messaging and streaming platform used for moving data between services in real time. It supports both queue-like workloads (task/event delivery) and stream-like workloads (continuous ordered event logs).
+
+\subsection{In one sentence}
+
+Pulsar lets many producers publish events and many consumers process those events reliably, at scale, with strong tenancy and operational isolation.
+
+\subsection{Why teams choose Pulsar}
+
+\begin{itemize}[leftmargin=*]
+  \item Multi-tenant architecture by design.
+  \item Topic partitioning for horizontal scale.
+  \item Flexible subscription types for different delivery patterns.
+  \item Built-in schema management and ecosystem tools.
+  \item Suitable for event-driven microservices, analytics pipelines, IoT, and logs.
+\end{itemize}
+
+\section{Core Building Blocks}
+
+\subsection{Tenant, Namespace, Topic}
+
+\begin{itemize}[leftmargin=*]
+  \item Tenant: top-level administrative boundary.
+  \item Namespace: logical grouping of topics under a tenant.
+  \item Topic: the event stream itself (for example, \texttt{orders}).
+\end{itemize}
+
+A full topic name usually looks like:
+\begin{lstlisting}[style=py]
+persistent://acme/retail/orders
+\end{lstlisting}
+
+\subsection{Producer and Consumer}
+
+\begin{itemize}[leftmargin=*]
+  \item Producer publishes messages to a topic.
+  \item Consumer subscribes and receives messages from a topic.
+\end{itemize}
+
+\subsection{Subscription}
+
+A subscription tracks what has been consumed. Different subscription modes change how messages are distributed among consumers.
+
+\subsection{Partitions}
+
+A partitioned topic is split into shards. More partitions generally means more parallelism, but also more coordination overhead.
+
+\section{Delivery Semantics and Reality}
+
+In distributed systems, semantics must be understood with precision.
+
+\begin{itemize}[leftmargin=*]
+  \item At-most-once: may lose messages, avoids duplicates.
+  \item At-least-once: avoids loss but duplicates can happen.
+  \item Exactly-once: possible only with strong end-to-end design and constraints.
+\end{itemize}
+
+For most Python service designs with Pulsar, at-least-once plus idempotent consumers is the practical and reliable default.
+
+\section{Python Implementation in This Repository}
+
+This project includes a complete Python CLI implementation.
+
+\subsection{Main commands}
+
+\begin{longtable}{p{0.28\linewidth}p{0.66\linewidth}}
+\texttt{bootstrap} & Creates tenant, namespace, and partitioned topic via admin API. \\
+\texttt{produce} & Publishes JSON events to a topic. \\
+\texttt{consume} & Reads JSON events from a topic and acknowledges them. \\
+\texttt{produce-orders} & Publishes typed events using JSON schema. \\
+\texttt{consume-orders} & Reads typed events using JSON schema. \\
+\end{longtable}
+
+\subsection{Message model example}
+
+\begin{lstlisting}[style=py]
+class OrderEvent(Record):
+    order_id = String()
+    customer_id = String()
+    amount = Float()
+    currency = String(default="USD")
+    created_at = String()
+\end{lstlisting}
+
+\section{Beginner Path: First End-to-End Run}
+
+\subsection{Step 1: Start Pulsar}
+
+\begin{lstlisting}[style=py]
+make up
+\end{lstlisting}
+
+\subsection{Step 2: Install Python package}
+
+\begin{lstlisting}[style=py]
+python -m pip install -e .
+\end{lstlisting}
+
+\subsection{Step 3: Bootstrap resources}
+
+\begin{lstlisting}[style=py]
+pulsar-lab bootstrap --tenant acme --namespace retail --topic orders --partitions 4
+\end{lstlisting}
+
+\subsection{Step 4: Produce and consume}
+
+\begin{lstlisting}[style=py]
+pulsar-lab produce --topic persistent://acme/retail/orders --count 10
+pulsar-lab consume --topic persistent://acme/retail/orders --subscription orders-sub --max-messages 10
+\end{lstlisting}
+
+After this, you have completed your first full event cycle.
+
+\section{Intermediate Path: Engineering Patterns}
+
+\subsection{Subscription strategy}
+
+\begin{itemize}[leftmargin=*]
+  \item Exclusive: one consumer owns the subscription.
+  \item Shared: round-robin style load balancing.
+  \item Failover: active-passive consumer pattern.
+  \item KeyShared: key-based ordering with parallelism.
+\end{itemize}
+
+\subsection{Partition key design}
+
+A partition key must match your ordering and scaling goals.
+
+\begin{itemize}[leftmargin=*]
+  \item If you need per-customer order, use customer ID as key.
+  \item Avoid low-cardinality keys that create hot partitions.
+  \item Monitor partition skew in production.
+\end{itemize}
+
+\subsection{Schema evolution basics}
+
+When events evolve:
+\begin{itemize}[leftmargin=*]
+  \item Add optional fields before removing old ones.
+  \item Keep consumer backward compatibility for transition periods.
+  \item Version payload contracts and communicate timeline clearly.
+\end{itemize}
+
+\section{Advanced Path: Production Design}
+
+\subsection{Idempotency}
+
+Treat message processing as retryable by design:
+\begin{itemize}[leftmargin=*]
+  \item Include stable business IDs (for example, \texttt{order\_id}).
+  \item Store deduplication keys in the destination system.
+  \item Make handlers safe to execute more than once.
+\end{itemize}
+
+\subsection{Retry and DLQ}
+
+Use explicit retry policies and dead-letter topics:
+\begin{itemize}[leftmargin=*]
+  \item transient failures: retry with bounded attempts.
+  \item poison messages: move to DLQ for investigation.
+  \item alert on DLQ growth rate, not only absolute count.
+\end{itemize}
+
+\subsection{Backpressure and throughput}
+
+Tune these together:
+\begin{itemize}[leftmargin=*]
+  \item producer batching and compression,
+  \item consumer concurrency and ack pace,
+  \item partition count,
+  \item downstream service capacity.
+\end{itemize}
+
+\subsection{Observability checklist}
+
+Track at minimum:
+\begin{itemize}[leftmargin=*]
+  \item publish throughput,
+  \item consume throughput,
+  \item end-to-end latency,
+  \item consumer lag/backlog,
+  \item error rate and DLQ volume.
+\end{itemize}
+
+\section{Operational Maturity Model}
+
+\subsection*{Level 1: Functional}
+System works in development and basic staging. Manual recovery.
+
+\subsection*{Level 2: Reliable}
+Automated deployment, runbooks, alerts, and tested failover paths.
+
+\subsection*{Level 3: Scalable}
+Capacity planning, partition strategy, performance tests, SLO tracking.
+
+\subsection*{Level 4: Platform}
+Self-service onboarding for teams, standardized event contracts, governance automation.
+
+\section{Common Mistakes and Fixes}
+
+\begin{longtable}{p{0.45\linewidth}p{0.49\linewidth}}
+Mistake & Fix \\
+Using random partition keys when strict ordering is needed & Use stable business key (for example customer ID). \\
+Ignoring idempotency in consumers & Add dedup key checks in data writes. \\
+Too many tiny topics early & Group by domain and lifecycle first. \\
+No schema discipline & Introduce schema review and compatibility checks. \\
+Treating local success as production readiness & Add load, chaos, and failure-mode tests. \\
+\end{longtable}
+
+\section{Hands-On Pro Curriculum (30 Days)}
+
+\begin{enumerate}[leftmargin=*]
+  \item Days 1--3: run local stack, produce/consume baseline JSON.
+  \item Days 4--7: implement schema events and version a field.
+  \item Days 8--12: benchmark throughput with different partition counts.
+  \item Days 13--16: implement idempotent consumer writes.
+  \item Days 17--21: add retries and DLQ handling.
+  \item Days 22--25: add dashboards and lag alerts.
+  \item Days 26--30: run failure drills and publish final runbook.
+\end{enumerate}
+
+\section{Appendix: Useful Commands}
+
+\begin{lstlisting}[style=py]
+# Start and stop local cluster
+make up
+make down
+
+# Full scripted demo
+make demo
+
+# Direct CLI help
+pulsar-lab --help
+pulsar-lab produce --help
+pulsar-lab consume --help
+\end{lstlisting}
+
+\section{Closing Notes}
+
+You become production-ready with Pulsar not by memorizing commands, but by repeatedly practicing architecture, failure handling, and observability together. Use this repository as a lab and evolve it into your own internal template.
+
+\end{document}

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+
+# demo outputs
+logs/
+
+# latex build artifacts
+*.aux
+*.log
+*.out
+*.toc

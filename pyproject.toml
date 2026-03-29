@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsar-lab"
+version = "0.1.0"
+description = "End-to-end Apache Pulsar implementation in Python with demos and documentation"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "Pulsar Lab" }
+]
+dependencies = [
+  "pulsar-client>=3.5.0",
+  "requests>=2.31.0"
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0"
+]
+
+[project.scripts]
+pulsar-lab = "pulsar_lab.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
