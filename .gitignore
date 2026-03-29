@@ -15,3 +15,17 @@ logs/
 *.log
 *.out
 *.toc
+*.fls
+*.fdb_latexmk
+
+# generated capstone outputs
+artifacts/results/*
+artifacts/flight/*
+!artifacts/results/.gitkeep
+!artifacts/flight/.gitkeep
+
+# terraform local state
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl

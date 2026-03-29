@@ -100,3 +100,11 @@ make demo-auto
 ```bash
 make down
 ```
+
+## 9) Capstone one-click suite
+
+```bash
+make capstone-experiments
+make fault-matrix
+make incident-replay
+```

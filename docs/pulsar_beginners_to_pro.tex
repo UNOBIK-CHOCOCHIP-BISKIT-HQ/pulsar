@@ -280,6 +280,91 @@ Treating local success as production readiness & Add load, chaos, and failure-mo
   \item Days 26--30: run failure drills and publish final runbook.
 \end{enumerate}
 
+\section{Stanford-Level 6-Month Capstone Track}
+
+This section upgrades the repository from a practical lab into a graduate-level distributed systems project. The goal is not only to run Pulsar, but to design, measure, stress, and defend a production architecture with research-level rigor.
+
+\subsection{Capstone objective}
+
+Build a multi-tenant event platform on Pulsar that survives realistic failures, meets explicit SLOs, and provides reproducible evidence for all performance and reliability claims.
+
+\subsection{Required deliverables}
+
+\begin{itemize}[leftmargin=*]
+  \item Public architecture specification with assumptions and invariants.
+  \item Infrastructure-as-code deployment for local and cloud-like environments.
+  \item Automated reliability test suite with chaos/failure scenarios.
+  \item Benchmark report with reproducible methodology and raw data.
+  \item Security and compliance review (authn, authz, TLS, secrets handling).
+  \item Final defense document: design tradeoffs, limitations, and roadmap.
+\end{itemize}
+
+\subsection{Month-by-month execution plan}
+
+\begin{longtable}{p{0.18\linewidth}p{0.76\linewidth}}
+Month 1 & Baseline platform engineering: containerized stack, CI pipeline, typed contracts, observability baseline (logs, metrics, traces), and initial SLO draft. \\
+Month 2 & Reliability engineering: retries, DLQ, idempotency strategy, backpressure controls, and controlled failure tests (broker restarts, slow downstreams). \\
+Month 3 & Scale engineering: partition strategy experiments, producer/consumer concurrency tuning, throughput-latency Pareto analysis, and cost model. \\
+Month 4 & Multi-region and durability: geo-replication design, disaster recovery drill, retention/compaction policy experiments, and recovery-time measurement. \\
+Month 5 & Security and governance: mTLS and token auth, tenant isolation validation, schema governance workflow, and audit trail/reporting. \\
+Month 6 & Final hardening and defense: chaos week, game days, SLO compliance audit, architecture review board, and final technical report + demo. \\
+\end{longtable}
+
+\subsection{Mandatory technical scope}
+
+\begin{itemize}[leftmargin=*]
+  \item At least two independent producer services and two consumer services.
+  \item At least three topics with distinct traffic patterns (hot key, bursty, steady).
+  \item At least two subscription modes evaluated experimentally.
+  \item Exactly documented retry semantics and duplicate-handling strategy.
+  \item SLOs for latency, availability, and data-loss tolerance.
+  \item End-to-end dashboards for throughput, lag, errors, and saturation signals.
+  \item Failure-injection harness executable from CLI or CI.
+\end{itemize}
+
+\subsection{Experiments you must run}
+
+\begin{enumerate}[leftmargin=*]
+  \item Partition count sweep and impact on throughput/ordering guarantees.
+  \item Message size sweep and compression tradeoff analysis.
+  \item Consumer parallelism sweep with fixed producer load.
+  \item Network impairment tests (latency, packet loss, jitter).
+  \item Broker restart and rolling-upgrade resilience test.
+  \item Downstream database slowdown and recovery behavior.
+  \item Replay/backfill test with historical data volume.
+\end{enumerate}
+
+\subsection{Evaluation rubric (100 points)}
+
+\begin{longtable}{p{0.58\linewidth}p{0.16\linewidth}p{0.18\linewidth}}
+System correctness under failure & 25 & No data-loss violations relative to stated guarantees. \\
+Performance characterization quality & 20 & Reproducible benchmarks, confidence intervals, clear bottleneck attribution. \\
+Operational readiness & 15 & Alerting, runbooks, incident response quality, and recovery procedure clarity. \\
+Security and multi-tenancy posture & 15 & Access control, encryption, isolation tests, and secret management hygiene. \\
+Design clarity and tradeoff reasoning & 15 & Explicit alternatives and justified decisions. \\
+Final defense and documentation quality & 10 & Completeness, honesty about limitations, and roadmap realism. \\
+\end{longtable}
+
+\subsection{Research-style extension topics}
+
+\begin{itemize}[leftmargin=*]
+  \item Deterministic replay framework for bug reproduction at message-stream granularity.
+  \item Adaptive partition-key strategy based on online skew detection.
+  \item Formalized consumer state machine for ack/retry/DLQ transitions.
+  \item Automated regression guardrail that fails CI when SLO error budgets are exceeded.
+  \item Hybrid batch-stream architecture comparison using the same event contracts.
+\end{itemize}
+
+\subsection{Final defense checklist}
+
+\begin{itemize}[leftmargin=*]
+  \item Can the team explain every SLO and where it is measured?
+  \item Can the team recover from a broker outage during a live demo?
+  \item Can the team prove duplicate handling is correct for critical flows?
+  \item Can the team show benchmark reproducibility on a clean environment?
+  \item Can the team identify the top three system risks still unresolved?
+\end{itemize}
+
 \section{Appendix: Useful Commands}
 
 \begin{lstlisting}[style=py]

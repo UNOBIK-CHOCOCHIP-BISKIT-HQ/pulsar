@@ -9,6 +9,10 @@
 - Message consumers (`src/pulsar_lab/consumer.py`)
 - Typed event model (`src/pulsar_lab/models.py`)
 - Config loader (`src/pulsar_lab/config.py`)
+- Adaptive partitioning (`src/pulsar_lab/capstone/adaptive_partitioner.py`)
+- Flight recorder/replay (`src/pulsar_lab/capstone/flight_recorder.py`)
+- Schema risk scanner (`src/pulsar_lab/capstone/schema_risk.py`)
+- SLO guardrail controller (`src/pulsar_lab/capstone/slo_guardrail.py`)
 
 ## Data flow
 
@@ -17,6 +21,10 @@
 3. `consume` receives messages, decodes JSON payloads, acknowledges each message.
 4. `produce-orders` sends typed `OrderEvent` objects via `JsonSchema`.
 5. `consume-orders` reads typed records and returns structured output.
+6. `capstone-produce` applies adaptive key routing + SLO guardrail decisions and can record timeline events.
+7. `flight-replay` replays recorded timeline events.
+8. `schema-risk-scan` evaluates schema blast radius against downstream registry.
+9. `slo-guardrail-eval` evaluates snapshot decisions (allow/throttle/reject).
 
 ## Topic naming
 

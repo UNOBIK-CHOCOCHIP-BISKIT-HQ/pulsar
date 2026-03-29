@@ -1,0 +1,13 @@
+image:
+  repository: python
+  tag: "3.11-slim"
+
+producer:
+  replicas: 1
+
+consumer:
+  replicas: 1
+
+env:
+  PULSAR_SERVICE_URL: "pulsar://host.docker.internal:6650"
+  PULSAR_ADMIN_URL: "http://host.docker.internal:8080"

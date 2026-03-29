@@ -130,3 +130,31 @@ docker ps | grep pulsar
 # Review demo log
 ls -1 logs/
 ```
+
+## Demo 4: Capstone subsystem flow
+
+```bash
+$ pulsar-lab capstone-produce \
+    --topic persistent://acme/retail/orders \
+    --count 20 \
+    --key-space 2 \
+    --adaptive-min-messages 8 \
+    --adaptive-hot-threshold 0.15 \
+    --snapshot-file configs/slo_snapshots.json \
+    --record-file artifacts/flight/session.jsonl
+{
+  "hot_keys": [...],
+  "produced": 17,
+  "rejected": 3,
+  "record_file": "artifacts/flight/session.jsonl",
+  "status": "ok",
+  "throttled": 5
+}
+
+$ pulsar-lab flight-replay --record-file artifacts/flight/session.jsonl --speed 10 --max-events 20
+$ pulsar-lab schema-risk-scan \
+    --old-schema schemas/order_event_v1.json \
+    --new-schema schemas/order_event_v2.json \
+    --registry configs/downstream_registry.json
+$ pulsar-lab slo-guardrail-eval --snapshot-file configs/slo_snapshots.json
+```

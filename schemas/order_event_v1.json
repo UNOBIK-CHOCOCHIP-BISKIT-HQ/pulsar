@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderEventV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["order_id", "customer_id", "amount", "currency", "created_at"],
+  "properties": {
+    "order_id": {"type": "string"},
+    "customer_id": {"type": "string"},
+    "amount": {"type": "number"},
+    "currency": {"type": "string"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "status": {"type": "string"}
+  }
+}

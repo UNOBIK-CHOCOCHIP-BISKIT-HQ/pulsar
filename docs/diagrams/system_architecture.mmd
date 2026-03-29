@@ -1,0 +1,14 @@
+flowchart LR
+    P[Producer Service] --> AKP[Adaptive Key Partitioner]
+    AKP --> SLO[SLO Guardrail Controller]
+    SLO -->|allow/throttle| Broker[(Pulsar Broker)]
+    SLO -->|reject| RejectQ[Rejected Counter]
+    Broker --> C[Consumer Service]
+    AKP --> FR[Flight Recorder]
+    SLO --> FR
+    C --> FR
+    FR --> Replay[Replay Engine]
+    SchemaOld[Old Schema] --> Scanner[Schema Risk Scanner]
+    SchemaNew[New Schema] --> Scanner
+    Registry[Downstream Registry] --> Scanner
+    Scanner --> CI[CI Gate]

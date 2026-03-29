@@ -1,0 +1,6 @@
+[
+  {"p99_latency_ms": 70, "backlog": 120, "error_rate": 0.005},
+  {"p99_latency_ms": 130, "backlog": 420, "error_rate": 0.010},
+  {"p99_latency_ms": 180, "backlog": 820, "error_rate": 0.020},
+  {"p99_latency_ms": 260, "backlog": 1400, "error_rate": 0.070}
+]

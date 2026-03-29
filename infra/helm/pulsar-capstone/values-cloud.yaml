@@ -1,0 +1,13 @@
+image:
+  repository: ghcr.io/example/pulsar-lab
+  tag: "0.1.0"
+
+producer:
+  replicas: 3
+
+consumer:
+  replicas: 4
+
+env:
+  PULSAR_SERVICE_URL: "pulsar+ssl://pulsar-broker.pulsar-capstone.svc.cluster.local:6651"
+  PULSAR_ADMIN_URL: "https://pulsar-broker.pulsar-capstone.svc.cluster.local:8443"

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pulsar-capstone-config
+  namespace: {{ .Values.namespace }}
+data:
+  slo_snapshots.json: |
+    [
+      {"p99_latency_ms": 80, "backlog": 200, "error_rate": 0.004},
+      {"p99_latency_ms": 150, "backlog": 700, "error_rate": 0.012},
+      {"p99_latency_ms": 240, "backlog": 1300, "error_rate": 0.06}
+    ]

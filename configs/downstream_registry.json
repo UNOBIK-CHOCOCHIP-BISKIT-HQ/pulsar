@@ -1,0 +1,28 @@
+{
+  "consumers": [
+    {
+      "name": "billing-service",
+      "criticality": "high",
+      "fields": ["order_id", "customer_id", "amount", "currency", "created_at"],
+      "required_fields": ["order_id", "amount", "currency"]
+    },
+    {
+      "name": "fraud-detector",
+      "criticality": "high",
+      "fields": ["order_id", "customer_id", "amount", "risk_score", "created_at"],
+      "required_fields": ["order_id", "customer_id", "amount"]
+    },
+    {
+      "name": "warehouse-sync",
+      "criticality": "medium",
+      "fields": ["order_id", "customer_id", "created_at", "status"],
+      "required_fields": ["order_id", "status"]
+    },
+    {
+      "name": "analytics-pipeline",
+      "criticality": "low",
+      "fields": ["order_id", "customer_id", "amount", "currency", "created_at", "coupon_code", "status"],
+      "required_fields": ["order_id", "created_at"]
+    }
+  ]
+}

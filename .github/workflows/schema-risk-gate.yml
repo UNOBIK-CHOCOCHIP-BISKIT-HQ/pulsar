@@ -1,0 +1,32 @@
+name: schema-risk-gate
+
+on:
+  pull_request:
+    paths:
+      - "schemas/**"
+      - "configs/downstream_registry.json"
+      - "scripts/ci_schema_gate.py"
+      - "src/pulsar_lab/capstone/schema_risk.py"
+
+jobs:
+  schema-risk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install package
+        run: python -m pip install -e .
+
+      - name: Run schema risk gate
+        run: |
+          python scripts/ci_schema_gate.py \
+            --old-schema schemas/order_event_v1.json \
+            --new-schema schemas/order_event_v2.json \
+            --registry configs/downstream_registry.json \
+            --max-score 20

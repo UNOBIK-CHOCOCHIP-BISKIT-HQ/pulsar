@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulsar-capstone-consumer
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.consumer.replicas }}
+  selector:
+    matchLabels:
+      app: pulsar-capstone-consumer
+  template:
+    metadata:
+      labels:
+        app: pulsar-capstone-consumer
+    spec:
+      containers:
+        - name: consumer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: {{ toJson .Values.consumer.command }}
+          env:
+            - name: PULSAR_SERVICE_URL
+              value: {{ .Values.env.PULSAR_SERVICE_URL | quote }}
+            - name: PULSAR_ADMIN_URL
+              value: {{ .Values.env.PULSAR_ADMIN_URL | quote }}

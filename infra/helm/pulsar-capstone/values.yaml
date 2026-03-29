@@ -1,0 +1,38 @@
+image:
+  repository: python
+  tag: "3.11-slim"
+  pullPolicy: IfNotPresent
+
+namespace: pulsar-capstone
+
+producer:
+  replicas: 1
+  command:
+    - "python"
+    - "-m"
+    - "pulsar_lab.cli"
+    - "capstone-produce"
+    - "--topic"
+    - "persistent://acme/retail/orders"
+    - "--count"
+    - "100"
+    - "--snapshot-file"
+    - "/configs/slo_snapshots.json"
+
+consumer:
+  replicas: 1
+  command:
+    - "python"
+    - "-m"
+    - "pulsar_lab.cli"
+    - "consume"
+    - "--topic"
+    - "persistent://acme/retail/orders"
+    - "--subscription"
+    - "helm-consumer-sub"
+    - "--max-messages"
+    - "500"
+
+env:
+  PULSAR_SERVICE_URL: "pulsar://pulsar-broker:6650"
+  PULSAR_ADMIN_URL: "http://pulsar-broker:8080"

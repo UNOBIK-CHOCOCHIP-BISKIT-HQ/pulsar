@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulsar-capstone-producer
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.producer.replicas }}
+  selector:
+    matchLabels:
+      app: pulsar-capstone-producer
+  template:
+    metadata:
+      labels:
+        app: pulsar-capstone-producer
+    spec:
+      containers:
+        - name: producer
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: {{ toJson .Values.producer.command }}
+          env:
+            - name: PULSAR_SERVICE_URL
+              value: {{ .Values.env.PULSAR_SERVICE_URL | quote }}
+            - name: PULSAR_ADMIN_URL
+              value: {{ .Values.env.PULSAR_ADMIN_URL | quote }}
+          volumeMounts:
+            - mountPath: /configs
+              name: capstone-config
+      volumes:
+        - name: capstone-config
+          configMap:
+            name: pulsar-capstone-config
