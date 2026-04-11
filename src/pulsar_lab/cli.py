@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-import argparse
 import json
+import logging
 import sys
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
+
+import click
 
 from .admin import PulsarAdmin, PulsarAdminError
 from .capstone import (
@@ -13,18 +15,22 @@ from .capstone import (
     ReplayOptions,
     SLOGuardrailController,
     SLOTargets,
+    SnapshotStore,
     load_snapshot_sequence,
     replay_recording,
     scan_schema_risk,
 )
 from .capstone.schema_risk import render_schema_risk_markdown
+from .capstone.slo_guardrail import PIDGuardrailController
 from .config import load_settings
-from .consumer import consume_json_messages, consume_order_events
-from .producer import produce_capstone_messages, produce_json_messages, produce_order_events
+from .consumer import consume_json_messages, consume_order_events, consume_with_dlt, consume_multi_topic
+from .dashboard import watch_flight_file
+from .producer import produce_capstone_messages, produce_json_messages, produce_json_messages_async, produce_order_events
+from .reader import read_from_message_id
 
 
 def _print_json(data: object) -> None:
-    print(json.dumps(data, indent=2, sort_keys=True))
+    click.echo(json.dumps(data, indent=2, sort_keys=True))
 
 
 def _write_if_requested(path: str | None, contents: str) -> None:
@@ -35,283 +41,368 @@ def _write_if_requested(path: str | None, contents: str) -> None:
     out_path.write_text(contents, encoding="utf-8")
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    settings = load_settings()
-
-    parser = argparse.ArgumentParser(
-        prog="pulsar-lab",
-        description="End-to-end Apache Pulsar demo CLI in Python",
-    )
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    bootstrap = subparsers.add_parser("bootstrap", help="Create tenant/namespace/partitioned topic")
-    bootstrap.add_argument("--admin-url", default=settings.admin_url)
-    bootstrap.add_argument("--cluster", default=settings.cluster)
-    bootstrap.add_argument("--tenant", required=True)
-    bootstrap.add_argument("--namespace", required=True)
-    bootstrap.add_argument("--topic", required=True, help="Topic short name, e.g. orders")
-    bootstrap.add_argument("--partitions", type=int, default=4)
-
-    produce = subparsers.add_parser("produce", help="Produce JSON messages")
-    produce.add_argument("--service-url", default=settings.service_url)
-    produce.add_argument("--topic", required=True)
-    produce.add_argument("--count", type=int, default=10)
-    produce.add_argument("--interval-ms", type=int, default=0)
-    produce.add_argument("--key-space", type=int, default=8)
-    produce.add_argument("--compression", choices=["none", "lz4", "zlib", "zstd", "snappy"], default="lz4")
-    produce.add_argument("--no-batching", action="store_true")
-
-    consume = subparsers.add_parser("consume", help="Consume JSON messages")
-    consume.add_argument("--service-url", default=settings.service_url)
-    consume.add_argument("--topic", required=True)
-    consume.add_argument("--subscription", required=True)
-    consume.add_argument("--consumer-name", default="pulsar-lab-json-consumer")
-    consume.add_argument("--consumer-type", choices=["exclusive", "shared", "failover", "key_shared"], default="shared")
-    consume.add_argument("--initial-position", choices=["latest", "earliest"], default="earliest")
-    consume.add_argument("--max-messages", type=int, default=10)
-    consume.add_argument("--timeout-ms", type=int, default=5000)
-
-    produce_orders = subparsers.add_parser("produce-orders", help="Produce typed OrderEvent messages")
-    produce_orders.add_argument("--service-url", default=settings.service_url)
-    produce_orders.add_argument("--topic", required=True)
-    produce_orders.add_argument("--count", type=int, default=10)
-    produce_orders.add_argument("--interval-ms", type=int, default=0)
-
-    consume_orders = subparsers.add_parser("consume-orders", help="Consume typed OrderEvent messages")
-    consume_orders.add_argument("--service-url", default=settings.service_url)
-    consume_orders.add_argument("--topic", required=True)
-    consume_orders.add_argument("--subscription", required=True)
-    consume_orders.add_argument("--consumer-name", default="pulsar-lab-order-consumer")
-    consume_orders.add_argument("--max-messages", type=int, default=10)
-    consume_orders.add_argument("--timeout-ms", type=int, default=5000)
-
-    capstone_produce = subparsers.add_parser(
-        "capstone-produce",
-        help="Produce with adaptive partitioning + SLO guardrail + flight recording",
-    )
-    capstone_produce.add_argument("--service-url", default=settings.service_url)
-    capstone_produce.add_argument("--topic", required=True)
-    capstone_produce.add_argument("--count", type=int, default=50)
-    capstone_produce.add_argument("--interval-ms", type=int, default=0)
-    capstone_produce.add_argument("--key-space", type=int, default=8)
-    capstone_produce.add_argument("--compression", choices=["none", "lz4", "zlib", "zstd", "snappy"], default="lz4")
-    capstone_produce.add_argument("--no-batching", action="store_true")
-    capstone_produce.add_argument("--adaptive-window-size", type=int, default=500)
-    capstone_produce.add_argument("--adaptive-min-messages", type=int, default=40)
-    capstone_produce.add_argument("--adaptive-hot-threshold", type=float, default=0.20)
-    capstone_produce.add_argument("--adaptive-max-shards", type=int, default=8)
-    capstone_produce.add_argument("--guardrail-max-p99-latency-ms", type=float, default=200.0)
-    capstone_produce.add_argument("--guardrail-max-backlog", type=int, default=1000)
-    capstone_produce.add_argument("--guardrail-max-error-rate", type=float, default=0.05)
-    capstone_produce.add_argument("--guardrail-soft-limit-ratio", type=float, default=0.8)
-    capstone_produce.add_argument("--snapshot-file", default=None)
-    capstone_produce.add_argument("--record-file", default=None)
-
-    flight_replay = subparsers.add_parser("flight-replay", help="Replay timeline from flight recorder")
-    flight_replay.add_argument("--record-file", required=True)
-    flight_replay.add_argument("--speed", type=float, default=1.0)
-    flight_replay.add_argument("--max-events", type=int, default=None)
-
-    schema_risk_scan = subparsers.add_parser("schema-risk-scan", help="Predict schema blast radius")
-    schema_risk_scan.add_argument("--old-schema", required=True)
-    schema_risk_scan.add_argument("--new-schema", required=True)
-    schema_risk_scan.add_argument("--registry", required=True)
-    schema_risk_scan.add_argument("--output-json", default=None)
-    schema_risk_scan.add_argument("--output-markdown", default=None)
-
-    slo_eval = subparsers.add_parser("slo-guardrail-eval", help="Evaluate SLO guardrail decisions")
-    slo_eval.add_argument("--snapshot-file", required=True)
-    slo_eval.add_argument("--max-p99-latency-ms", type=float, default=200.0)
-    slo_eval.add_argument("--max-backlog", type=int, default=1000)
-    slo_eval.add_argument("--max-error-rate", type=float, default=0.05)
-    slo_eval.add_argument("--soft-limit-ratio", type=float, default=0.8)
-
-    return parser
+@click.group()
+@click.option(
+    "--log-level",
+    default="INFO",
+    type=click.Choice(["DEBUG", "INFO", "WARNING", "ERROR"], case_sensitive=False),
+    help="Set logging level",
+    envvar="PULSAR_LAB_LOG_LEVEL",
+)
+def cli(log_level: str) -> None:
+    """End-to-end Apache Pulsar demo CLI in Python."""
+    logging.basicConfig(level=getattr(logging, log_level.upper()))
 
 
-def _capstone_produce_payload(args: argparse.Namespace) -> dict[str, Any]:
-    partitioner = AdaptiveKeyPartitioner(
-        window_size=args.adaptive_window_size,
-        min_messages_for_adaptation=args.adaptive_min_messages,
-        hot_key_threshold=args.adaptive_hot_threshold,
-        max_shards=args.adaptive_max_shards,
-    )
-
-    guardrail = SLOGuardrailController(
-        targets=SLOTargets(
-            max_p99_latency_ms=args.guardrail_max_p99_latency_ms,
-            max_backlog=args.guardrail_max_backlog,
-            max_error_rate=args.guardrail_max_error_rate,
-        ),
-        soft_limit_ratio=args.guardrail_soft_limit_ratio,
-    )
-
-    snapshots = load_snapshot_sequence(args.snapshot_file) if args.snapshot_file else None
-    recorder = FlightRecorder(args.record_file) if args.record_file else None
-
-    result = produce_capstone_messages(
-        service_url=args.service_url,
-        topic=args.topic,
-        count=args.count,
-        interval_ms=args.interval_ms,
-        key_space=args.key_space,
-        compression=args.compression,
-        batching_enabled=not args.no_batching,
-        partitioner=partitioner,
-        guardrail=guardrail,
-        snapshots=snapshots,
-        recorder=recorder,
-    )
-
-    payload = {
-        "status": "ok",
-        "produced": result["produced_count"],
-        "rejected": result["rejected_count"],
-        "throttled": result["throttled_count"],
-        "hot_keys": result["hot_keys"],
-        "messages": result["produced"],
-    }
-    if args.record_file:
-        payload["record_file"] = args.record_file
-    return payload
+@cli.command("bootstrap")
+@click.option("--admin-url", default=lambda: load_settings().admin_url, show_default="$PULSAR_ADMIN_URL")
+@click.option("--cluster", default=lambda: load_settings().cluster, show_default="$PULSAR_CLUSTER")
+@click.option("--tenant", required=True)
+@click.option("--namespace", required=True)
+@click.option("--topic", required=True, help="Topic short name, e.g. orders")
+@click.option("--partitions", default=4, type=int)
+def cmd_bootstrap(admin_url, cluster, tenant, namespace, topic, partitions):
+    """Create tenant/namespace/partitioned topic."""
+    try:
+        admin = PulsarAdmin(admin_url=admin_url, cluster=cluster)
+        admin.healthcheck()
+        result = admin.bootstrap(tenant=tenant, namespace=namespace, topic=topic, partitions=partitions)
+    except Exception as exc:
+        click.echo(f"bootstrap failed: {exc}", err=True)
+        sys.exit(1)
+    _print_json({"status": "ok", "tenant": result.tenant, "namespace": result.namespace,
+                  "topic": result.topic, "partitions": result.partitions})
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = _build_parser()
-    args = parser.parse_args(argv)
-
-    if args.command == "bootstrap":
-        admin = PulsarAdmin(admin_url=args.admin_url, cluster=args.cluster)
-        try:
-            admin.healthcheck()
-            result = admin.bootstrap(
-                tenant=args.tenant,
-                namespace=args.namespace,
-                topic=args.topic,
-                partitions=args.partitions,
-            )
-        except PulsarAdminError as exc:
-            print(f"bootstrap failed: {exc}", file=sys.stderr)
-            return 1
-        _print_json(
-            {
-                "status": "ok",
-                "tenant": result.tenant,
-                "namespace": result.namespace,
-                "topic": result.topic,
-                "partitions": result.partitions,
-            }
-        )
-        return 0
-
-    if args.command == "produce":
-        messages = produce_json_messages(
-            service_url=args.service_url,
-            topic=args.topic,
-            count=args.count,
-            interval_ms=args.interval_ms,
-            key_space=args.key_space,
-            compression=args.compression,
-            batching_enabled=not args.no_batching,
+@cli.command("produce")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--count", default=10, type=int)
+@click.option("--interval-ms", default=0, type=int)
+@click.option("--key-space", default=8, type=int)
+@click.option("--compression", default="lz4",
+              type=click.Choice(["none", "lz4", "zlib", "zstd", "snappy"]))
+@click.option("--no-batching", is_flag=True, default=False)
+@click.option("--async", "use_async", is_flag=True, default=False, help="Use async send")
+def cmd_produce(service_url, topic, count, interval_ms, key_space, compression, no_batching, use_async):
+    """Produce JSON messages."""
+    try:
+        fn = produce_json_messages_async if use_async else produce_json_messages
+        messages = fn(
+            service_url=service_url,
+            topic=topic,
+            count=count,
+            interval_ms=interval_ms,
+            key_space=key_space,
+            compression=compression,
+            batching_enabled=not no_batching,
         )
         _print_json({"status": "ok", "produced": len(messages), "messages": messages})
-        return 0
+    except Exception as exc:
+        click.echo(f"produce failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "consume":
+
+@cli.command("consume")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--subscription", required=True)
+@click.option("--consumer-name", default="pulsar-lab-json-consumer")
+@click.option("--consumer-type", default="shared",
+              type=click.Choice(["exclusive", "shared", "failover", "key_shared"]))
+@click.option("--initial-position", default="earliest", type=click.Choice(["latest", "earliest"]))
+@click.option("--max-messages", default=10, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+@click.option("--retry", is_flag=True, default=False, help="Enable retry topic")
+def cmd_consume(service_url, topic, subscription, consumer_name, consumer_type, initial_position,
+                max_messages, timeout_ms, retry):
+    """Consume JSON messages."""
+    try:
         messages = consume_json_messages(
-            service_url=args.service_url,
-            topic=args.topic,
-            subscription=args.subscription,
-            consumer_name=args.consumer_name,
-            consumer_type=args.consumer_type,
-            initial_position=args.initial_position,
-            max_messages=args.max_messages,
-            timeout_ms=args.timeout_ms,
+            service_url=service_url,
+            topic=topic,
+            subscription=subscription,
+            consumer_name=consumer_name,
+            consumer_type=consumer_type,
+            initial_position=initial_position,
+            max_messages=max_messages,
+            timeout_ms=timeout_ms,
+            retry_enable=retry,
         )
         _print_json({"status": "ok", "consumed": len(messages), "messages": messages})
-        return 0
+    except Exception as exc:
+        click.echo(f"consume failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "produce-orders":
+
+@cli.command("produce-orders")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--count", default=10, type=int)
+@click.option("--interval-ms", default=0, type=int)
+def cmd_produce_orders(service_url, topic, count, interval_ms):
+    """Produce typed OrderEvent messages."""
+    try:
         messages = produce_order_events(
-            service_url=args.service_url,
-            topic=args.topic,
-            count=args.count,
-            interval_ms=args.interval_ms,
-        )
+            service_url=service_url, topic=topic, count=count, interval_ms=interval_ms)
         _print_json({"status": "ok", "produced": len(messages), "messages": messages})
-        return 0
+    except Exception as exc:
+        click.echo(f"produce-orders failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "consume-orders":
+
+@cli.command("consume-orders")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--subscription", required=True)
+@click.option("--consumer-name", default="pulsar-lab-order-consumer")
+@click.option("--max-messages", default=10, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+def cmd_consume_orders(service_url, topic, subscription, consumer_name, max_messages, timeout_ms):
+    """Consume typed OrderEvent messages."""
+    try:
         messages = consume_order_events(
-            service_url=args.service_url,
-            topic=args.topic,
-            subscription=args.subscription,
-            consumer_name=args.consumer_name,
-            max_messages=args.max_messages,
-            timeout_ms=args.timeout_ms,
-        )
+            service_url=service_url, topic=topic, subscription=subscription,
+            consumer_name=consumer_name, max_messages=max_messages, timeout_ms=timeout_ms)
         _print_json({"status": "ok", "consumed": len(messages), "messages": messages})
-        return 0
+    except Exception as exc:
+        click.echo(f"consume-orders failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "capstone-produce":
-        payload = _capstone_produce_payload(args)
+
+@cli.command("capstone-produce")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--count", default=50, type=int)
+@click.option("--interval-ms", default=0, type=int)
+@click.option("--key-space", default=8, type=int)
+@click.option("--compression", default="lz4",
+              type=click.Choice(["none", "lz4", "zlib", "zstd", "snappy"]))
+@click.option("--no-batching", is_flag=True, default=False)
+@click.option("--adaptive-window-size", default=500, type=int)
+@click.option("--adaptive-min-messages", default=40, type=int)
+@click.option("--adaptive-hot-threshold", default=0.20, type=float)
+@click.option("--adaptive-max-shards", default=8, type=int)
+@click.option("--guardrail-max-p99-latency-ms", default=200.0, type=float)
+@click.option("--guardrail-max-backlog", default=1000, type=int)
+@click.option("--guardrail-max-error-rate", default=0.05, type=float)
+@click.option("--guardrail-soft-limit-ratio", default=0.8, type=float)
+@click.option("--guardrail-type", default="threshold", type=click.Choice(["threshold", "pid"]))
+@click.option("--snapshot-file", default=None)
+@click.option("--record-file", default=None)
+@click.option("--async", "use_async", is_flag=True, default=False, help="Use async send")
+def cmd_capstone_produce(service_url, topic, count, interval_ms, key_space, compression,
+                          no_batching, adaptive_window_size, adaptive_min_messages,
+                          adaptive_hot_threshold, adaptive_max_shards,
+                          guardrail_max_p99_latency_ms, guardrail_max_backlog,
+                          guardrail_max_error_rate, guardrail_soft_limit_ratio,
+                          guardrail_type, snapshot_file, record_file, use_async):
+    """Produce with adaptive partitioning + SLO guardrail + flight recording."""
+    try:
+        partitioner = AdaptiveKeyPartitioner(
+            window_size=adaptive_window_size,
+            min_messages_for_adaptation=adaptive_min_messages,
+            hot_key_threshold=adaptive_hot_threshold,
+            max_shards=adaptive_max_shards,
+        )
+        targets = SLOTargets(
+            max_p99_latency_ms=guardrail_max_p99_latency_ms,
+            max_backlog=guardrail_max_backlog,
+            max_error_rate=guardrail_max_error_rate,
+        )
+        if guardrail_type == "pid":
+            guardrail = PIDGuardrailController(targets=targets, soft_limit_ratio=guardrail_soft_limit_ratio)
+        else:
+            guardrail = SLOGuardrailController(targets=targets, soft_limit_ratio=guardrail_soft_limit_ratio)
+
+        snapshots = load_snapshot_sequence(snapshot_file) if snapshot_file else None
+        recorder = FlightRecorder(record_file) if record_file else None
+
+        result = produce_capstone_messages(
+            service_url=service_url,
+            topic=topic,
+            count=count,
+            interval_ms=interval_ms,
+            key_space=key_space,
+            compression=compression,
+            batching_enabled=not no_batching,
+            partitioner=partitioner,
+            guardrail=guardrail,
+            snapshots=snapshots,
+            recorder=recorder,
+        )
+        if recorder is not None:
+            recorder.close()
+
+        payload: dict[str, Any] = {
+            "status": "ok",
+            "produced": result["produced_count"],
+            "rejected": result["rejected_count"],
+            "throttled": result["throttled_count"],
+            "hot_keys": result["hot_keys"],
+            "messages": result["produced"],
+            "metrics": result.get("metrics", {}),
+        }
+        if record_file:
+            payload["record_file"] = record_file
         _print_json(payload)
-        return 0
+    except Exception as exc:
+        click.echo(f"capstone-produce failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "flight-replay":
+
+@cli.command("flight-replay")
+@click.option("--record-file", required=True)
+@click.option("--speed", default=1.0, type=float)
+@click.option("--max-events", default=None, type=int)
+def cmd_flight_replay(record_file, speed, max_events):
+    """Replay timeline from flight recorder."""
+    try:
         events = replay_recording(
-            path=args.record_file,
-            options=ReplayOptions(speed=args.speed, max_events=args.max_events),
+            path=record_file,
+            options=ReplayOptions(speed=speed, max_events=max_events),
         )
-        _print_json(
-            {
-                "status": "ok",
-                "record_file": args.record_file,
-                "replayed_events": len(events),
-                "events": events,
-            }
-        )
-        return 0
+        _print_json({"status": "ok", "record_file": record_file,
+                      "replayed_events": len(events), "events": events})
+    except (ValueError, FileNotFoundError) as exc:
+        click.echo(f"flight-replay failed: {exc}", err=True)
+        sys.exit(1)
+    except Exception as exc:
+        click.echo(f"flight-replay failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "schema-risk-scan":
+
+@cli.command("schema-risk-scan")
+@click.option("--old-schema", required=True)
+@click.option("--new-schema", required=True)
+@click.option("--registry", required=True)
+@click.option("--output-json", default=None)
+@click.option("--output-markdown", default=None)
+@click.option("--registry-version", default=None, help="Filter consumers by schema version")
+def cmd_schema_risk_scan(old_schema, new_schema, registry, output_json, output_markdown, registry_version):
+    """Predict schema blast radius."""
+    try:
         report = scan_schema_risk(
-            old_schema_path=args.old_schema,
-            new_schema_path=args.new_schema,
-            registry_path=args.registry,
+            old_schema_path=old_schema,
+            new_schema_path=new_schema,
+            registry_path=registry,
+            registry_version=registry_version,
         )
         report_json = json.dumps(report.to_dict(), indent=2, sort_keys=True)
-        _write_if_requested(args.output_json, report_json + "\n")
-        _write_if_requested(args.output_markdown, render_schema_risk_markdown(report))
-        print(report_json)
-        return 0
+        _write_if_requested(output_json, report_json + "\n")
+        _write_if_requested(output_markdown, render_schema_risk_markdown(report))
+        click.echo(report_json)
+    except Exception as exc:
+        click.echo(f"schema-risk-scan failed: {exc}", err=True)
+        sys.exit(1)
 
-    if args.command == "slo-guardrail-eval":
+
+@cli.command("slo-guardrail-eval")
+@click.option("--snapshot-file", required=True)
+@click.option("--max-p99-latency-ms", default=200.0, type=float)
+@click.option("--max-backlog", default=1000, type=int)
+@click.option("--max-error-rate", default=0.05, type=float)
+@click.option("--soft-limit-ratio", default=0.8, type=float)
+def cmd_slo_guardrail_eval(snapshot_file, max_p99_latency_ms, max_backlog, max_error_rate, soft_limit_ratio):
+    """Evaluate SLO guardrail decisions."""
+    try:
         controller = SLOGuardrailController(
             targets=SLOTargets(
-                max_p99_latency_ms=args.max_p99_latency_ms,
-                max_backlog=args.max_backlog,
-                max_error_rate=args.max_error_rate,
+                max_p99_latency_ms=max_p99_latency_ms,
+                max_backlog=max_backlog,
+                max_error_rate=max_error_rate,
             ),
-            soft_limit_ratio=args.soft_limit_ratio,
+            soft_limit_ratio=soft_limit_ratio,
         )
-        snapshots = load_snapshot_sequence(args.snapshot_file)
+        snapshots = load_snapshot_sequence(snapshot_file)
         decisions = [
             {
-                "snapshot": {
-                    "p99_latency_ms": snap.p99_latency_ms,
-                    "backlog": snap.backlog,
-                    "error_rate": snap.error_rate,
-                },
+                "snapshot": {"p99_latency_ms": snap.p99_latency_ms, "backlog": snap.backlog,
+                              "error_rate": snap.error_rate},
                 "decision": controller.decide(snapshot=snap).__dict__,
             }
             for snap in snapshots
         ]
         _print_json({"status": "ok", "decisions": decisions})
-        return 0
+    except Exception as exc:
+        click.echo(f"slo-guardrail-eval failed: {exc}", err=True)
+        sys.exit(1)
 
-    parser.error(f"unknown command: {args.command}")
-    return 2
+
+@cli.command("consume-dlt")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--subscription", required=True)
+@click.option("--consumer-name", default="pulsar-lab-dlt-consumer")
+@click.option("--max-messages", default=10, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+@click.option("--dlt-topic", default=None)
+@click.option("--max-redeliver-count", default=3, type=int)
+def cmd_consume_dlt(service_url, topic, subscription, consumer_name, max_messages,
+                    timeout_ms, dlt_topic, max_redeliver_count):
+    """Consume with Dead Letter Topic support."""
+    try:
+        result = consume_with_dlt(
+            service_url=service_url, topic=topic, subscription=subscription,
+            consumer_name=consumer_name, max_messages=max_messages, timeout_ms=timeout_ms,
+            dlt_topic=dlt_topic, max_redeliver_count=max_redeliver_count,
+        )
+        _print_json({"status": "ok", **result})
+    except Exception as exc:
+        click.echo(f"consume-dlt failed: {exc}", err=True)
+        sys.exit(1)
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+@cli.command("consume-multi")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topics", required=True, multiple=True, help="Topics to consume from")
+@click.option("--subscription", required=True)
+@click.option("--consumer-name", default="pulsar-lab-multi-consumer")
+@click.option("--consumer-type", default="shared",
+              type=click.Choice(["exclusive", "shared", "failover", "key_shared"]))
+@click.option("--max-messages", default=10, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+def cmd_consume_multi(service_url, topics, subscription, consumer_name, consumer_type,
+                      max_messages, timeout_ms):
+    """Consume from multiple topics."""
+    try:
+        messages = consume_multi_topic(
+            service_url=service_url, topics=list(topics), subscription=subscription,
+            consumer_name=consumer_name, consumer_type=consumer_type,
+            max_messages=max_messages, timeout_ms=timeout_ms,
+        )
+        _print_json({"status": "ok", "consumed": len(messages), "messages": messages})
+    except Exception as exc:
+        click.echo(f"consume-multi failed: {exc}", err=True)
+        sys.exit(1)
+
+
+@cli.command("read")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--start-message-id", default="earliest")
+@click.option("--max-messages", default=10, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+def cmd_read(service_url, topic, start_message_id, max_messages, timeout_ms):
+    """Read messages using the Reader API."""
+    try:
+        messages = read_from_message_id(
+            service_url=service_url, topic=topic,
+            start_message_id=start_message_id, max_messages=max_messages, timeout_ms=timeout_ms,
+        )
+        _print_json({"status": "ok", "read": len(messages), "messages": messages})
+    except Exception as exc:
+        click.echo(f"read failed: {exc}", err=True)
+        sys.exit(1)
+
+
+@cli.command("hot-key-watch")
+@click.option("--record-file", required=True)
+@click.option("--refresh-interval", default=1.0, type=float)
+@click.option("--max-iterations", default=None, type=int)
+def cmd_hot_key_watch(record_file, refresh_interval, max_iterations):
+    """Live hot-key dashboard from flight recorder file."""
+    watch_flight_file(path=record_file, refresh_interval=refresh_interval, max_iterations=max_iterations)
+
+
+main = cli

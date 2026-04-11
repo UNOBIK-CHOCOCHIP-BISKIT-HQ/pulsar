@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from collections import Counter, deque
 from dataclasses import dataclass
 from typing import Deque
+
+logger = logging.getLogger("pulsar_lab.adaptive_partitioner")
 
 
 @dataclass(frozen=True)

@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .events import LabEvent
+
+logger = logging.getLogger("pulsar_lab.flight_recorder")
 
 
 @dataclass(frozen=True)
@@ -20,24 +26,39 @@ class FlightRecorder:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._fh = self.path.open("a", encoding="utf-8")
 
     def record(
         self,
+        event: LabEvent | None = None,
         *,
-        event_type: str,
-        stream: str,
+        event_type: str = "",
+        stream: str = "",
         payload: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
-        event = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "event_type": event_type,
-            "stream": stream,
-            "payload": payload or {},
-            "metadata": metadata or {},
-        }
-        with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(event, sort_keys=True) + "\n")
+        if event is not None:
+            row = event.to_record_dict()
+            row["timestamp"] = event.timestamp
+        else:
+            row = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event_type": event_type,
+                "stream": stream,
+                "payload": payload or {},
+                "metadata": metadata or {},
+            }
+        logger.debug("Recording event type=%s stream=%s", row.get("event_type"), row.get("stream"))
+        self._fh.write(json.dumps(row, sort_keys=True) + "\n")
+
+    def close(self) -> None:
+        self._fh.close()
+
+    def __enter__(self) -> "FlightRecorder":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
 
 
 def load_recording(path: str | Path) -> list[dict[str, Any]]:
@@ -78,3 +99,4 @@ def replay_recording(path: str | Path, options: ReplayOptions | None = None) -> 
         last_ts = current_ts
 
     return replayed
+

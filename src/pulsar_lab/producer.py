@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import random
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Sequence
@@ -12,7 +14,13 @@ import pulsar
 from .capstone.adaptive_partitioner import AdaptiveKeyPartitioner
 from .capstone.flight_recorder import FlightRecorder
 from .capstone.slo_guardrail import SLOGuardrailController, SystemSnapshot
+from .client import managed_client
+from .metrics import SessionMetrics
 from .models import OrderEvent
+
+logger = logging.getLogger("pulsar_lab.producer")
+
+_HEALTHY_FALLBACK_SNAPSHOT = SystemSnapshot(p99_latency_ms=20.0, backlog=20, error_rate=0.001)
 
 
 _COMPRESSION_TYPES: dict[str, pulsar._pulsar.CompressionType] = {
@@ -38,9 +46,8 @@ def produce_json_messages(
     compression: str,
     batching_enabled: bool,
 ) -> list[dict[str, Any]]:
-    client = pulsar.Client(service_url)
     produced: list[dict[str, Any]] = []
-    try:
+    with managed_client(service_url) as client:
         producer = client.create_producer(
             topic=topic,
             producer_name="pulsar-lab-json-producer",
@@ -75,9 +82,7 @@ def produce_json_messages(
                 time.sleep(interval_ms / 1000)
 
         producer.flush()
-        return produced
-    finally:
-        client.close()
+    return produced
 
 
 def produce_order_events(
@@ -87,9 +92,8 @@ def produce_order_events(
     count: int,
     interval_ms: int,
 ) -> list[dict[str, Any]]:
-    client = pulsar.Client(service_url)
     produced: list[dict[str, Any]] = []
-    try:
+    with managed_client(service_url) as client:
         producer = client.create_producer(
             topic=topic,
             producer_name="pulsar-lab-order-producer",
@@ -120,9 +124,7 @@ def produce_order_events(
                 time.sleep(interval_ms / 1000)
 
         producer.flush()
-        return produced
-    finally:
-        client.close()
+    return produced
 
 
 def produce_capstone_messages(
@@ -139,16 +141,20 @@ def produce_capstone_messages(
     snapshots: Sequence[SystemSnapshot] | None = None,
     recorder: FlightRecorder | None = None,
 ) -> dict[str, Any]:
-    client = pulsar.Client(service_url)
     produced: list[dict[str, Any]] = []
     rejected = 0
     throttled = 0
+    metrics = SessionMetrics()
 
     snapshot_seq = list(snapshots or [])
     if not snapshot_seq:
-        snapshot_seq = [SystemSnapshot(p99_latency_ms=20.0, backlog=20, error_rate=0.001)]
+        logger.warning(
+            "No snapshot sequence supplied to capstone producer — using always-healthy fallback. "
+            "SLO guardrail decisions will not reflect real system state."
+        )
+        snapshot_seq = [_HEALTHY_FALLBACK_SNAPSHOT]
 
-    try:
+    with managed_client(service_url) as client:
         producer = client.create_producer(
             topic=topic,
             producer_name="pulsar-lab-capstone-producer",
@@ -206,16 +212,21 @@ def produce_capstone_messages(
                     )
                 if decision.action == "reject":
                     rejected += 1
+                    metrics.record_rejected()
                     continue
                 if decision.action == "throttle":
                     throttled += 1
+                    metrics.record_throttled()
                     time.sleep((interval_ms / 1000 or 0.01) * decision.throttle_multiplier)
 
+            t0 = time.monotonic()
             msg_id = producer.send(
                 payload_bytes,
                 partition_key=partition_key,
                 properties={"kind": "capstone-json", "source": "pulsar-lab"},
             )
+            latency_ms = (time.monotonic() - t0) * 1000
+            metrics.record_sent(payload_bytes, latency_ms)
             produced.append(
                 {
                     "message_id": str(msg_id),
@@ -234,12 +245,73 @@ def produce_capstone_messages(
                 time.sleep(interval_ms / 1000)
 
         producer.flush()
-        return {
-            "produced": produced,
-            "produced_count": len(produced),
-            "rejected_count": rejected,
-            "throttled_count": throttled,
-            "hot_keys": partitioner.hot_key_snapshot() if partitioner is not None else [],
-        }
-    finally:
-        client.close()
+    return {
+        "produced": produced,
+        "produced_count": len(produced),
+        "rejected_count": rejected,
+        "throttled_count": throttled,
+        "hot_keys": partitioner.hot_key_snapshot() if partitioner is not None else [],
+        "metrics": metrics.to_dict(),
+    }
+
+
+def produce_json_messages_async(
+    service_url: str,
+    topic: str,
+    *,
+    count: int,
+    interval_ms: int,
+    key_space: int,
+    compression: str,
+    batching_enabled: bool,
+) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    lock = threading.Lock()
+    completed = threading.Event()
+    pending = [count]
+
+    def make_callback(entry: dict[str, Any]):
+        def callback(res, msg_id):
+            with lock:
+                try:
+                    if res == pulsar.Result.Ok:
+                        entry["message_id"] = str(msg_id)
+                        results.append(entry)
+                    else:
+                        logger.warning("Async send failed with result: %s", res)
+                finally:
+                    pending[0] -= 1
+                    if pending[0] <= 0:
+                        completed.set()
+        return callback
+
+    with managed_client(service_url) as client:
+        producer = client.create_producer(
+            topic=topic,
+            producer_name="pulsar-lab-json-producer-async",
+            compression_type=_COMPRESSION_TYPES[compression],
+            batching_enabled=batching_enabled,
+            block_if_queue_full=True,
+        )
+        for index in range(1, count + 1):
+            payload = {
+                "event_id": str(uuid4()),
+                "sequence": index,
+                "event_type": "order.created",
+                "amount": round(random.uniform(10.0, 400.0), 2),
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            payload_bytes = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            key = _pick_partition_key(index=index, key_space=key_space)
+            entry: dict[str, Any] = {"partition_key": key, "payload": payload}
+            producer.send_async(
+                payload_bytes,
+                make_callback(entry),
+                partition_key=key,
+                properties={"kind": "json-demo-async", "source": "pulsar-lab"},
+            )
+            if interval_ms > 0:
+                time.sleep(interval_ms / 1000)
+        producer.flush()
+        completed.wait(timeout=30.0)
+    return results

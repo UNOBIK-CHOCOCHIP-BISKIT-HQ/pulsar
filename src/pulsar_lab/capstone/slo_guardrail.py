@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
+
+logger = logging.getLogger("pulsar_lab.slo_guardrail")
 
 
 @dataclass(frozen=True)
@@ -88,3 +91,89 @@ def load_snapshot_sequence(path: str | Path) -> list[SystemSnapshot]:
     if isinstance(payload, dict):
         return [SystemSnapshot.from_dict(payload)]
     raise ValueError("snapshot file must be a JSON object or array of objects")
+
+
+class SnapshotStore:
+    """Wrapper around a sequence of SystemSnapshot objects loaded from disk."""
+
+    def __init__(self, snapshots: list[SystemSnapshot]) -> None:
+        self._snapshots = snapshots
+
+    @classmethod
+    def from_path(cls, path: "str | Path") -> "SnapshotStore":
+        return cls(load_snapshot_sequence(path))
+
+    @property
+    def snapshots(self) -> list[SystemSnapshot]:
+        return list(self._snapshots)
+
+    def __iter__(self):
+        return iter(self._snapshots)
+
+    def __len__(self) -> int:
+        return len(self._snapshots)
+
+
+@runtime_checkable
+class GuardrailControllerProtocol(Protocol):
+    def decide(self, snapshot: SystemSnapshot) -> GuardrailDecision: ...
+
+
+class PIDGuardrailController:
+    """PID-based guardrail controller for smooth throttle control."""
+
+    def __init__(
+        self,
+        targets: SLOTargets,
+        kp: float = 1.0,
+        ki: float = 0.1,
+        kd: float = 0.5,
+        soft_limit_ratio: float = 0.8,
+    ) -> None:
+        self.targets = targets
+        self.kp = kp
+        self.ki = ki
+        self.kd = kd
+        self.soft_limit_ratio = soft_limit_ratio
+        self._integral: float = 0.0
+        self._last_worst: float | None = None
+
+    def _ratios(self, snapshot: SystemSnapshot) -> dict[str, float]:
+        return {
+            "latency": snapshot.p99_latency_ms / self.targets.max_p99_latency_ms,
+            "backlog": snapshot.backlog / self.targets.max_backlog,
+            "errors": snapshot.error_rate / self.targets.max_error_rate,
+        }
+
+    def decide(self, snapshot: SystemSnapshot) -> GuardrailDecision:
+        ratios = self._ratios(snapshot)
+        worst = max(ratios.values())
+        error = worst - self.soft_limit_ratio
+        proportional = self.kp * error
+        self._integral = max(0.0, min(4.0, self._integral + self.ki * error))
+        derivative = self.kd * (worst - self._last_worst) if self._last_worst is not None else 0.0
+        pid_output = proportional + self._integral + derivative
+        self._last_worst = worst
+        logger.debug("PID: worst=%.3f error=%.3f pid=%.3f", worst, error, pid_output)
+
+        if worst >= 1.0:
+            return GuardrailDecision(
+                action="reject",
+                reason=f"PID output={pid_output:.3f} hard SLO breach",
+                throttle_multiplier=1.0,
+                risk_index=worst,
+            )
+        if pid_output > 0:
+            throttle = min(4.0, 1.0 + pid_output)
+            return GuardrailDecision(
+                action="throttle",
+                reason=f"PID output={pid_output:.3f}",
+                throttle_multiplier=throttle,
+                risk_index=worst,
+            )
+        return GuardrailDecision(
+            action="allow",
+            reason=f"PID output={pid_output:.3f}",
+            throttle_multiplier=1.0,
+            risk_index=worst,
+        )
