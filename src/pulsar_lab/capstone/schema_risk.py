@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger("pulsar_lab.schema_risk")
 
 
 _CRITICALITY_WEIGHT = {
@@ -46,7 +49,26 @@ def _load_json(path: str | Path) -> dict[str, Any]:
         return json.load(fh)
 
 
+def _is_avro_schema(schema: dict[str, Any]) -> bool:
+    return schema.get("type") == "record" and "fields" in schema
+
+
+def _avro_schema_fields(schema: dict[str, Any]) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for f in schema.get("fields", []):
+        name = str(f.get("name", ""))
+        ftype = f.get("type", "null")
+        if isinstance(ftype, list):
+            ftype = "|".join(str(t) for t in sorted(ftype))
+        elif isinstance(ftype, dict):
+            ftype = str(ftype.get("type", "object"))
+        fields[name] = str(ftype)
+    return fields
+
+
 def _schema_fields(schema: dict[str, Any]) -> dict[str, str]:
+    if _is_avro_schema(schema):
+        return _avro_schema_fields(schema)
     properties = schema.get("properties", {})
     fields: dict[str, str] = {}
     for name, cfg in properties.items():
@@ -58,6 +80,15 @@ def _schema_fields(schema: dict[str, Any]) -> dict[str, str]:
 
 
 def _required(schema: dict[str, Any]) -> set[str]:
+    if _is_avro_schema(schema):
+        required: set[str] = set()
+        for f in schema.get("fields", []):
+            name = str(f.get("name", ""))
+            ftype = f.get("type", "null")
+            if isinstance(ftype, list) and "null" in ftype:
+                continue
+            required.add(name)
+        return required
     return set(schema.get("required", []))
 
 
@@ -134,6 +165,7 @@ def scan_schema_risk(
     old_schema_path: str | Path,
     new_schema_path: str | Path,
     registry_path: str | Path,
+    registry_version: str | None = None,
 ) -> SchemaRiskReport:
     old_schema = _load_json(old_schema_path)
     new_schema = _load_json(new_schema_path)
@@ -142,6 +174,13 @@ def scan_schema_risk(
     change_set = _compute_change_set(old_schema=old_schema, new_schema=new_schema)
 
     consumers_cfg = registry.get("consumers", [])
+    if registry_version is not None:
+        filtered = []
+        for cfg in consumers_cfg:
+            versions = cfg.get("schema_versions", [])
+            if not versions or registry_version in versions:
+                filtered.append(cfg)
+        consumers_cfg = filtered
     impacts = [_impact_for_consumer(change_set=change_set, consumer_cfg=cfg) for cfg in consumers_cfg]
 
     score = sum(item.risk_score for item in impacts)

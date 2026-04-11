@@ -9,6 +9,7 @@ This repository provides a practical, runnable Apache Pulsar implementation in P
 - Local Pulsar runtime with Docker Compose
 - Beginner-to-pro documentation, including a deep LaTeX guide
 - CLI demo script and sample interaction transcripts
+- **Rich terminal UI** — coloured tables, progress bars, and live dashboards
 
 ## Quick Start
 
@@ -24,20 +25,26 @@ make up
 make install
 ```
 
-3. Bootstrap tenant/namespace/topic:
+3. Check your environment:
+
+```bash
+make doctor
+```
+
+4. Bootstrap tenant/namespace/topic:
 
 ```bash
 make bootstrap
 ```
 
-4. Produce and consume messages:
+5. Produce and consume messages:
 
 ```bash
 make produce
 make consume
 ```
 
-5. Run the interactive full demo:
+6. Run the interactive full demo:
 
 ```bash
 make demo
@@ -47,6 +54,66 @@ For non-interactive mode:
 
 ```bash
 make demo-auto
+```
+
+## Output Modes
+
+By default `pulsar-lab` detects whether stdout is a terminal:
+
+| Situation | Default output |
+|---|---|
+| Interactive terminal | `--output pretty` — rich tables, colours, progress bars |
+| Pipe / CI | `--output json` — machine-readable JSON (backward compatible) |
+| Suppress output | `--output quiet` — exit code only |
+
+Override explicitly:
+
+```bash
+pulsar-lab --output json schema-risk-scan ...   # always JSON
+pulsar-lab --output pretty consume ...          # force rich output
+```
+
+## CLI Commands
+
+| Command | Description |
+|---|---|
+| `bootstrap` | Create tenant/namespace/partitioned topic |
+| `produce` | Produce JSON messages |
+| `produce-orders` | Produce typed `OrderEvent` messages |
+| `consume` | Consume JSON messages |
+| `consume-orders` | Consume typed `OrderEvent` messages |
+| `consume-dlt` | Consume with Dead Letter Topic |
+| `consume-multi` | Consume from multiple topics |
+| `read` | Reader API (no subscription) |
+| `capstone-produce` | Adaptive partitioner + SLO guardrail + flight recording |
+| `flight-replay` | Replay flight recorder JSONL (`--interactive` for step mode) |
+| `schema-risk-scan` | Schema blast radius analysis |
+| `slo-guardrail-eval` | Evaluate SLO guardrail decisions |
+| `hot-key-watch` | Live hot-key dashboard |
+| `status` | Broker health, clusters, tenants |
+| `doctor` | Environment diagnostics |
+| `init` | Interactive setup wizard |
+| `config show/set/reset` | Manage local config file |
+| `completion` | Generate shell completion script |
+
+Tip: every command supports `--example` to print a copy-pasteable usage example:
+
+```bash
+pulsar-lab capstone-produce --example
+pulsar-lab schema-risk-scan --example
+```
+
+## Shell Completion
+
+```bash
+# bash
+eval $(pulsar-lab completion bash)
+
+# zsh
+pulsar-lab completion zsh > ~/.zsh/completions/_pulsar-lab
+
+# fish
+pulsar-lab completion fish > ~/.config/fish/completions/pulsar-lab.fish
 ```
 
 ## Capstone Commands
@@ -62,7 +129,13 @@ pulsar-lab capstone-produce \
   --snapshot-file configs/slo_snapshots.json \
   --record-file artifacts/flight/session.jsonl
 
-# Replay recorded control/data timeline
+# Live hot-key dashboard (run in a second terminal while produce runs)
+make watch
+
+# Interactive event replay
+pulsar-lab flight-replay --record-file artifacts/flight/session.jsonl --interactive
+
+# Replay at 10× speed
 pulsar-lab flight-replay --record-file artifacts/flight/session.jsonl --speed 10
 
 # Scan schema blast radius
@@ -83,7 +156,8 @@ make incident-replay
 
 ## CLI Entry Point
 
-Use `pulsar-lab --help` to see all commands.
+Use `pulsar-lab --help` to see all commands.  
+See [`docs/cli-reference.md`](docs/cli-reference.md) for the full auto-generated reference.
 
 ## Docs
 
@@ -92,4 +166,5 @@ See the [`docs/`](docs) directory for:
 - Getting started guide
 - CLI demos and transcripts
 - Architecture/flow explanation
+- [`cli-reference.md`](docs/cli-reference.md) — auto-generated CLI reference (`make docs` to regenerate)
 - `pulsar_beginners_to_pro.tex` (beginner-to-advanced deep learning guide)

@@ -1,0 +1,24 @@
+name: Schema Risk Gate
+on:
+  pull_request:
+    paths:
+      - 'schemas/**'
+jobs:
+  schema-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pulsar-lab
+        run: pip install -e .
+      - name: Run schema risk gate
+        run: |
+          python scripts/ci_schema_gate.py \
+            --old-schema schemas/order_event_v1.json \
+            --new-schema schemas/order_event_v2.json \
+            --registry configs/downstream_registry.json \
+            --max-score 20

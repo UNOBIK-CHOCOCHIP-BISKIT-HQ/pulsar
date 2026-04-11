@@ -11,21 +11,59 @@ requires-python = ">=3.10"
 authors = [
   { name = "Pulsar Lab" }
 ]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: Apache Software License",
+]
 dependencies = [
   "pulsar-client>=3.5.0",
-  "requests>=2.31.0"
+  "requests>=2.31.0",
+  "click>=8.1.0",
+  "rich>=13.7",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.0.0"
+  "pytest>=8.0.0",
+  "mypy>=1.8.0",
+  "ruff>=0.4.0",
+  "responses>=0.25.0",
+  "types-requests>=2.31.0",
 ]
+
+[project.urls]
+Changelog = "https://github.com/UNOBIK-CHOCOCHIP-BISKIT-HQ/pulsar/blob/main/CHANGELOG.md"
 
 [project.scripts]
 pulsar-lab = "pulsar_lab.cli:main"
+pulsar-lab-schema-gate = "pulsar_lab.capstone.schema_risk_gate:main"
+pulsar-lab-benchmark = "pulsar_lab.benchmark_runner:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+pulsar_lab = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = false
+ignore_missing_imports = true
