@@ -5,6 +5,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+_CLEAR_SCREEN = "\033[2J\033[H"
+
 
 def watch_flight_file(
     path: str,
@@ -37,7 +39,7 @@ def watch_flight_file(
                         action = event.get("payload", {}).get("action", "unknown")
                         action_counts[action] = action_counts.get(action, 0) + 1
 
-            print("\033[2J\033[H", end="", flush=True)
+            print(_CLEAR_SCREEN, end="", flush=True)
             print(f"=== Hot Key Dashboard — {path} ===\n")
 
             if key_ratios:

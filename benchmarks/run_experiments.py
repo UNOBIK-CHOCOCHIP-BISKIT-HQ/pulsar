@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 from pathlib import Path
 
 from simulator import simulate_method, summarize
@@ -14,7 +15,6 @@ def run(profiles_path: Path, output_dir: Path) -> dict[str, str]:
     sample_count = int(payload.get("samples_per_method", 200))
     seed = int(payload.get("seed", 42))
 
-    import random
     rng = random.Random(seed)
     output_dir.mkdir(parents=True, exist_ok=True)
 

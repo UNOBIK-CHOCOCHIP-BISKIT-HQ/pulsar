@@ -11,12 +11,19 @@ class LabEvent:
     stream: str
 
     def to_record_dict(self) -> dict[str, Any]:
+        """Return a dict in the format FlightRecorder expects.
+
+        timestamp is always placed in metadata for consistency with subclasses.
+        """
         d = asdict(self)
+        d.pop("event_type")
+        d.pop("stream")
+        timestamp = d.pop("timestamp")
         return {
-            "event_type": d.pop("event_type"),
-            "stream": d.pop("stream"),
-            "payload": {k: v for k, v in d.items() if k != "timestamp"},
-            "metadata": {"timestamp": self.timestamp},
+            "event_type": self.event_type,
+            "stream": self.stream,
+            "payload": d,
+            "metadata": {"timestamp": timestamp},
         }
 
 
