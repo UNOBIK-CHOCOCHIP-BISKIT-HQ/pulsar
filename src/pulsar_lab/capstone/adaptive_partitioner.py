@@ -4,7 +4,6 @@ import hashlib
 import logging
 from collections import Counter, deque
 from dataclasses import dataclass
-from typing import Deque
 
 logger = logging.getLogger("pulsar_lab.adaptive_partitioner")
 
@@ -40,7 +39,7 @@ class AdaptiveKeyPartitioner:
         self.min_messages_for_adaptation = min_messages_for_adaptation
         self.hot_key_threshold = hot_key_threshold
         self.max_shards = max_shards
-        self._window: Deque[str] = deque(maxlen=window_size)
+        self._window: deque[str] = deque(maxlen=window_size)
 
     def _hot_ratio(self, base_key: str) -> float:
         if not self._window:
@@ -57,7 +56,7 @@ class AdaptiveKeyPartitioner:
 
     @staticmethod
     def _stable_shard(base_key: str, event_id: str, shard_count: int) -> int:
-        digest = hashlib.sha256(f"{base_key}:{event_id}".encode("utf-8")).hexdigest()
+        digest = hashlib.sha256(f"{base_key}:{event_id}".encode()).hexdigest()
         return int(digest[:12], 16) % shard_count
 
     def choose_key(self, *, base_key: str, event_id: str) -> AdaptiveDecision:
@@ -97,10 +96,10 @@ class AdaptiveKeyPartitioner:
             return []
         counts = Counter(self._window)
         total = len(self._window)
-        hot = []
+        hot: list[dict[str, float | str]] = []
         for key, count in counts.items():
             ratio = count / total
             if ratio >= self.hot_key_threshold:
                 hot.append({"key": key, "ratio": round(ratio, 4)})
-        hot.sort(key=lambda item: item["ratio"], reverse=True)
+        hot.sort(key=lambda item: float(item["ratio"]), reverse=True)
         return hot

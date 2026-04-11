@@ -21,7 +21,13 @@ class ReplayOptions:
 
 
 class FlightRecorder:
-    """Append-only timeline recorder for producer/consumer/control events."""
+    """Append-only timeline recorder for producer/consumer/control events.
+
+    Opens the output file immediately on construction and keeps it open for the
+    lifetime of the recorder.  Callers **must** ensure the file is closed, either
+    by using the recorder as a context manager (``with FlightRecorder(path) as r:``)
+    or by calling ``recorder.close()`` explicitly when done.
+    """
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -54,7 +60,7 @@ class FlightRecorder:
     def close(self) -> None:
         self._fh.close()
 
-    def __enter__(self) -> "FlightRecorder":
+    def __enter__(self) -> FlightRecorder:
         return self
 
     def __exit__(self, *args: object) -> None:

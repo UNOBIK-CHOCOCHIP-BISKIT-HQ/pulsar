@@ -23,7 +23,7 @@ class SystemSnapshot:
     error_rate: float
 
     @staticmethod
-    def from_dict(data: dict[str, Any]) -> "SystemSnapshot":
+    def from_dict(data: dict[str, Any]) -> SystemSnapshot:
         return SystemSnapshot(
             p99_latency_ms=float(data.get("p99_latency_ms", 0)),
             backlog=int(data.get("backlog", 0)),
@@ -100,7 +100,7 @@ class SnapshotStore:
         self._snapshots = snapshots
 
     @classmethod
-    def from_path(cls, path: "str | Path") -> "SnapshotStore":
+    def from_path(cls, path: str | Path) -> SnapshotStore:
         return cls(load_snapshot_sequence(path))
 
     @property

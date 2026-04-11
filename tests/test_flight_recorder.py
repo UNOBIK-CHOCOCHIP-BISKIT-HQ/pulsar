@@ -1,7 +1,9 @@
 import json
+
 import pytest
-from pulsar_lab.capstone.flight_recorder import FlightRecorder, load_recording, replay_recording, ReplayOptions
+
 from pulsar_lab.capstone.events import KeyDecisionEvent
+from pulsar_lab.capstone.flight_recorder import FlightRecorder, ReplayOptions, load_recording, replay_recording
 
 
 def test_record_writes_jsonl(tmp_path):

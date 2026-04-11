@@ -5,8 +5,8 @@ import json
 import random
 from pathlib import Path
 
-from simulator import simulate_method, summarize
 from reporters import write_csv, write_summary_markdown, write_svg_bar_chart
+from simulator import simulate_method, summarize
 
 
 def run(profiles_path: Path, output_dir: Path) -> dict[str, str]:

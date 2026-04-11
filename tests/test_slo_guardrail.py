@@ -1,8 +1,11 @@
 import json
-import pytest
+
 from pulsar_lab.capstone.slo_guardrail import (
-    SLOGuardrailController, SLOTargets, SystemSnapshot,
-    SnapshotStore, load_snapshot_sequence, PIDGuardrailController,
+    PIDGuardrailController,
+    SLOGuardrailController,
+    SLOTargets,
+    SnapshotStore,
+    SystemSnapshot,
 )
 
 TARGETS = SLOTargets(max_p99_latency_ms=200.0, max_backlog=1000, max_error_rate=0.05)
@@ -36,7 +39,7 @@ def test_pid_progression():
     stressed = SystemSnapshot(p99_latency_ms=160.0, backlog=800, error_rate=0.04)
     breached = SystemSnapshot(p99_latency_ms=210.0, backlog=1100, error_rate=0.06)
     d1 = c.decide(healthy)
-    d2 = c.decide(stressed)
+    c.decide(stressed)
     d3 = c.decide(breached)
     assert d1.action in ("allow", "throttle")
     assert d3.action == "reject"

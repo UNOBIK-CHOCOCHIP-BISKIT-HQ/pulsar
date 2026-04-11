@@ -14,8 +14,8 @@ def main() -> int:
         sys.path.insert(0, str(benchmarks_dir))
 
     try:
-        from simulator import simulate_method, summarize
         from reporters import write_csv, write_summary_markdown, write_svg_bar_chart
+        from simulator import simulate_method, summarize
     except ImportError as exc:
         print(f"Could not import benchmark modules: {exc}", file=sys.stderr)
         return 1

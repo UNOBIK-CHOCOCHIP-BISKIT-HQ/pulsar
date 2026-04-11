@@ -1,4 +1,3 @@
-import time
 from pulsar_lab.metrics import SessionMetrics
 
 

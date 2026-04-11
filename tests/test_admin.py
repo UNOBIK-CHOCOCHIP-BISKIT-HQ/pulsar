@@ -1,6 +1,7 @@
 import pytest
 import responses as resp_lib
-from pulsar_lab.admin import PulsarAdmin, PulsarAdminError, BootstrapResult
+
+from pulsar_lab.admin import BootstrapResult, PulsarAdmin, PulsarAdminError
 
 
 @resp_lib.activate

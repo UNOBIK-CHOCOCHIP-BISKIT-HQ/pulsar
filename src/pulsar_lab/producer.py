@@ -5,8 +5,9 @@ import logging
 import random
 import threading
 import time
+from collections.abc import Sequence
 from datetime import datetime, timezone
-from typing import Any, Sequence
+from typing import Any
 from uuid import uuid4
 
 import pulsar
@@ -149,8 +150,12 @@ def produce_capstone_messages(
     snapshot_seq = list(snapshots or [])
     if not snapshot_seq:
         logger.warning(
-            "No snapshot sequence supplied to capstone producer — using always-healthy fallback. "
-            "SLO guardrail decisions will not reflect real system state."
+            "No snapshot sequence supplied to capstone producer — using always-healthy fallback "
+            "(p99_latency_ms=%.1f, backlog=%d, error_rate=%.4f). "
+            "SLO guardrail decisions will not reflect real system state.",
+            _HEALTHY_FALLBACK_SNAPSHOT.p99_latency_ms,
+            _HEALTHY_FALLBACK_SNAPSHOT.backlog,
+            _HEALTHY_FALLBACK_SNAPSHOT.error_rate,
         )
         snapshot_seq = [_HEALTHY_FALLBACK_SNAPSHOT]
 
@@ -175,7 +180,7 @@ def produce_capstone_messages(
 
             base_key = _pick_partition_key(index=index, key_space=key_space)
             adaptive = (
-                partitioner.choose_key(base_key=base_key, event_id=payload["event_id"])
+                partitioner.choose_key(base_key=base_key, event_id=str(payload["event_id"]))
                 if partitioner is not None
                 else None
             )

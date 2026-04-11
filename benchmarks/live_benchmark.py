@@ -13,7 +13,7 @@ _HERE = Path(__file__).parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from simulator import simulate_method, summarize
+from simulator import simulate_method, summarize  # noqa: E402
 
 
 def live_run(profiles_path: Path, tick_interval: float = 0.5) -> None:

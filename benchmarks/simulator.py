@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import csv
 import math
 import random
-from pathlib import Path
 
 
 def percentile(values: list[float], p: float) -> float:

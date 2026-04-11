@@ -1,8 +1,11 @@
 import json
-import pytest
+
 from pulsar_lab.capstone.schema_risk import (
-    _compute_change_set, scan_schema_risk, render_schema_risk_markdown,
-    _avro_schema_fields, _is_avro_schema,
+    _avro_schema_fields,
+    _compute_change_set,
+    _is_avro_schema,
+    render_schema_risk_markdown,
+    scan_schema_risk,
 )
 
 OLD_SCHEMA = {

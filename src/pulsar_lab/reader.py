@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -40,8 +41,7 @@ def read_from_message_id(
                     break
                 payload_raw = msg.data().decode("utf-8")
                 try:
-                    import json
-                    payload = json.loads(payload_raw)
+                    payload: dict[str, Any] = json.loads(payload_raw)
                 except Exception:
                     payload = {"raw": payload_raw}
                 messages.append({
