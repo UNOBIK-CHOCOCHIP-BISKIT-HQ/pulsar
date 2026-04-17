@@ -105,7 +105,7 @@ class ShowcaseRunner:
             text=True,
             env=env,
             check=False,
-            # Stage commands are expected to be fast in demo mode; timeout guards stalled subprocesses.
+            # Stage commands usually finish quickly; this is a hard upper bound to prevent stalled subprocesses.
             timeout=_DEFAULT_STAGE_CMD_TIMEOUT_S,
         )
         if proc.returncode != 0:
