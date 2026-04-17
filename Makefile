@@ -2,6 +2,7 @@ BOLD   := \033[1m
 CYAN   := \033[36m
 GREEN  := \033[32m
 YELLOW := \033[33m
+BLUE   := \033[34m
 RESET  := \033[0m
 
 .PHONY: help up down install init doctor bootstrap produce consume demo demo-auto \

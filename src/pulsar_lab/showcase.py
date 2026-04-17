@@ -541,7 +541,7 @@ def serve_showcase(
                 return
             self._write_json({"status": "error", "error": "not found"}, status=404)
 
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+        def log_message(self, format_string: str, *args: Any) -> None:
             return
 
     server = ThreadingHTTPServer((host, port), Handler)
