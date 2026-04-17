@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
+# Generous upper bound for demo-stage subprocesses to tolerate cold Docker/env startup while preventing hangs.
 _DEFAULT_STAGE_CMD_TIMEOUT_S = 180
 
 

@@ -129,7 +129,7 @@ def _example_callback(cmd_name: str):
 
 
 def _example_option(cmd_name: str) -> Callable[[FC], FC]:
-    """Build a ready-to-use --example click.Option for a command."""
+    """Build a --example decorator for a command."""
     return click.option(
         "--example",
         is_flag=True,
