@@ -163,8 +163,6 @@ class ShowcaseRunner:
             if not self._wait_for_admin(timeout_s=60):
                 raise RuntimeError("pulsar admin endpoint did not become ready")
 
-        if sys.version_info < (3, 10):
-            raise RuntimeError("python >= 3.10 is required")
         missing_modules = [m for m in ["pulsar", "requests", "click", "rich"] if importlib.util.find_spec(m) is None]
         if missing_modules:
             raise RuntimeError(f"missing python modules: {missing_modules}")
