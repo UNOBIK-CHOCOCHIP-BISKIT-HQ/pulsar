@@ -5,8 +5,9 @@ import logging
 import socket
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import click
 import requests
@@ -64,6 +65,9 @@ _VERSION = "0.1.0"
 # ── Config file location ──────────────────────────────────────────────────
 _CONFIG_FILENAME = "configs/settings.json"
 _HOME_CONFIG = Path.home() / ".pulsar-lab" / "settings.json"
+
+
+FC = TypeVar("FC", bound=Callable[..., Any])
 
 
 def _resolve_config_path() -> Path:
@@ -124,7 +128,7 @@ def _example_callback(cmd_name: str):
     return _cb
 
 
-def _example_option(cmd_name: str) -> click.Option:
+def _example_option(cmd_name: str) -> Callable[[FC], FC]:
     """Build a ready-to-use --example click.Option for a command."""
     return click.option(
         "--example",

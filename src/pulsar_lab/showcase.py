@@ -103,6 +103,7 @@ class ShowcaseRunner:
             text=True,
             env=env,
             check=False,
+            timeout=180,
         )
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f"command failed: {' '.join(args)}")
@@ -587,7 +588,12 @@ class ShowcaseApp:
         path = status.get("artifacts", {}).get(name)
         if not path:
             raise FileNotFoundError(f"artifact not found: {name}")
-        artifact_path = Path(path)
+        artifact_path = Path(path).resolve()
+        session_root = self.session_root.resolve()
+        if not artifact_path.is_file():
+            raise FileNotFoundError(f"artifact not found: {name}")
+        if session_root not in artifact_path.parents:
+            raise PermissionError(f"artifact outside session root: {name}")
         if artifact_path.suffix.lower() in {".json", ".jsonl"}:
             mime = "application/json"
         else:

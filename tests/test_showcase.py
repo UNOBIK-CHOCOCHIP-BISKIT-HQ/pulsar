@@ -24,16 +24,18 @@ def test_showcase_preflight_missing_files(tmp_path: Path):
 
 
 def test_showcase_artifact_content_lookup(tmp_path: Path):
+    session_root = tmp_path / "artifacts/showcase"
+    session_root.mkdir(parents=True, exist_ok=True)
     app = ShowcaseApp(
         repo_root=tmp_path,
-        session_root=tmp_path / "artifacts/showcase",
+        session_root=session_root,
         tenant="acme",
         namespace="retail",
         topic="orders",
         service_url="pulsar://localhost:6650",
         admin_url="http://localhost:8080",
     )
-    artifact = tmp_path / "out.json"
+    artifact = session_root / "out.json"
     artifact.write_text(json.dumps({"ok": True}), encoding="utf-8")
     app.state = ShowcaseState(
         status="success",
@@ -123,3 +125,23 @@ def test_showcase_failure_sets_recovery_actions(monkeypatch: pytest.MonkeyPatch,
     assert state.status == "failed"
     assert state.error == "boom"
     assert state.recovery_actions
+
+
+def test_showcase_artifact_content_rejects_outside_session_root(tmp_path: Path):
+    app = ShowcaseApp(
+        repo_root=tmp_path,
+        session_root=tmp_path / "artifacts/showcase",
+        tenant="acme",
+        namespace="retail",
+        topic="orders",
+        service_url="pulsar://localhost:6650",
+        admin_url="http://localhost:8080",
+    )
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secret", encoding="utf-8")
+    app.state = ShowcaseState(
+        status="success",
+        artifacts={"bad_artifact": str(outside)},
+    )
+    with pytest.raises(PermissionError, match="outside session root"):
+        app.artifact_content("bad_artifact")
