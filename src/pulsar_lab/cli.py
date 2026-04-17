@@ -34,6 +34,7 @@ from .producer import (
     produce_order_events,
 )
 from .reader import read_from_message_id
+from .showcase import serve_showcase
 from .tui.examples import EXAMPLES
 from .tui.renderers import (
     banner as render_banner,
@@ -733,6 +734,63 @@ def cmd_doctor(ctx):
 
     if not all_critical_ok:
         sys.exit(1)
+
+
+# ── showcase ────────────────────────────────────────────────────────────────
+
+@_example_option("showcase")
+@cli.command("showcase")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=8765, type=int, show_default=True)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--topic", default="orders", show_default=True)
+@click.option("--session-root", default="artifacts/showcase", show_default=True)
+@click.option("--open-browser/--no-open-browser", default=False, show_default=True)
+@click.option("--dry-run", is_flag=True, default=False, help="Print resolved showcase config and exit")
+@click.pass_context
+def cmd_showcase(
+    ctx,
+    host,
+    port,
+    tenant,
+    namespace,
+    topic,
+    session_root,
+    open_browser,
+    dry_run,
+):
+    """Launch lightweight web UI for the full capstone showcase flow."""
+    settings = load_settings()
+    payload = {
+        "status": "ok",
+        "host": host,
+        "port": port,
+        "tenant": tenant,
+        "namespace": namespace,
+        "topic": topic,
+        "session_root": str(Path(session_root).resolve()),
+        "service_url": settings.service_url,
+        "admin_url": settings.admin_url,
+        "entrypoint": f"http://{host}:{port}",
+    }
+    if dry_run:
+        _render(ctx, "showcase", payload)
+        return
+
+    _render(ctx, "showcase", payload)
+    serve_showcase(
+        host=host,
+        port=port,
+        repo_root=Path.cwd(),
+        session_root=Path(session_root),
+        tenant=tenant,
+        namespace=namespace,
+        topic=topic,
+        service_url=settings.service_url,
+        admin_url=settings.admin_url,
+        open_browser=open_browser,
+    )
 
 
 # ── init ──────────────────────────────────────────────────────────────────

@@ -77,6 +77,7 @@ EXAMPLES: dict[str, str] = {
         "  --namespace acme/retail"
     ),
     "doctor": "pulsar-lab doctor",
+    "showcase": "pulsar-lab showcase --host 127.0.0.1 --port 8765 --open-browser",
     "init": "pulsar-lab init",
     "config": "pulsar-lab config show",
     "completion": "eval $(pulsar-lab completion bash)",
