@@ -17,6 +17,8 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
+_DEFAULT_STAGE_CMD_TIMEOUT_S = 180
+
 
 @dataclass
 class StageResult:
@@ -103,7 +105,8 @@ class ShowcaseRunner:
             text=True,
             env=env,
             check=False,
-            timeout=180,
+            # Stage commands are expected to be fast in demo mode; timeout guards stalled subprocesses.
+            timeout=_DEFAULT_STAGE_CMD_TIMEOUT_S,
         )
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f"command failed: {' '.join(args)}")
@@ -592,7 +595,7 @@ class ShowcaseApp:
         session_root = self.session_root.resolve()
         if not artifact_path.is_file():
             raise FileNotFoundError(f"artifact not found: {name}")
-        if session_root not in artifact_path.parents:
+        if not artifact_path.is_relative_to(session_root):
             raise PermissionError(f"artifact outside session root: {name}")
         if artifact_path.suffix.lower() in {".json", ".jsonl"}:
             mime = "application/json"
