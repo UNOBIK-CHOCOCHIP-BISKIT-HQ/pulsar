@@ -29,13 +29,27 @@ or:
 python -m pip install -e .
 ```
 
-## 4) Bootstrap tenant / namespace / topic
+## 4) Primary demo entrypoint (web showcase)
+
+```bash
+make showcase
+```
+
+Open:
+
+```text
+http://127.0.0.1:8765
+```
+
+This guided flow is the default complete capstone path for live demos.
+
+## 5) CLI bootstrap (advanced / fallback)
 
 ```bash
 pulsar-lab bootstrap --tenant acme --namespace retail --topic orders --partitions 4
 ```
 
-## 5) Produce and consume
+## 6) Produce and consume (advanced / fallback)
 
 Produce JSON messages:
 
@@ -57,7 +71,7 @@ pulsar-lab consume \
   --max-messages 10
 ```
 
-## 6) Typed schema flow
+## 7) Typed schema flow
 
 Bootstrap another topic:
 
@@ -80,7 +94,7 @@ pulsar-lab consume-orders \
   --max-messages 5
 ```
 
-## 7) Run full scripted demo
+## 8) Run full scripted CLI demo
 
 ```bash
 make demo
@@ -95,13 +109,13 @@ For non-interactive mode:
 make demo-auto
 ```
 
-## 8) Stop local stack
+## 9) Stop local stack
 
 ```bash
 make down
 ```
 
-## 9) Capstone one-click suite
+## 10) Capstone one-click suite
 
 ```bash
 make capstone-experiments

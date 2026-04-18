@@ -1,6 +1,6 @@
-# CLI Demos (Interactions)
+# CLI Demos (Secondary / Troubleshooting Path)
 
-These examples show typical terminal interactions.
+These examples show terminal interactions when not using the primary web showcase (`make showcase`).
 
 ## Demo 1: End-to-end JSON flow
 

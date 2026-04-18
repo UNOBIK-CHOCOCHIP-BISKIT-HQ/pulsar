@@ -11,7 +11,7 @@ This repository provides a practical, runnable Apache Pulsar implementation in P
 - CLI demo script and sample interaction transcripts
 - **Rich terminal UI** — coloured tables, progress bars, and live dashboards
 
-## Quick Start
+## Quick Start (Primary Demo Path)
 
 1. Start Pulsar standalone:
 
@@ -31,20 +31,31 @@ make install
 make doctor
 ```
 
-4. Bootstrap tenant/namespace/topic:
+4. Launch the official web showcase entrypoint:
 
 ```bash
-make bootstrap
+make showcase
 ```
 
-5. Produce and consume messages:
+Then open:
 
 ```bash
-make produce
-make consume
+http://127.0.0.1:8765
 ```
 
-6. Run the interactive full demo:
+The showcase runs the full mandatory capstone storyline:
+
+- health/preflight
+- bootstrap
+- capstone produce
+- flight replay
+- schema risk scan
+- SLO guardrail evaluation
+- final summary with artifacts
+
+## CLI/TUI (Secondary / Advanced)
+
+You can still run terminal-first flows:
 
 ```bash
 make demo
@@ -145,7 +156,7 @@ pulsar-lab schema-risk-scan \
   --registry configs/downstream_registry.json
 ```
 
-## Capstone Deliverables
+## Capstone Deliverables (CLI)
 
 ```bash
 make capstone-experiments

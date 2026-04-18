@@ -5,8 +5,9 @@ import logging
 import socket
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import click
 import requests
@@ -34,6 +35,7 @@ from .producer import (
     produce_order_events,
 )
 from .reader import read_from_message_id
+from .showcase import serve_showcase
 from .tui.examples import EXAMPLES
 from .tui.renderers import (
     banner as render_banner,
@@ -63,6 +65,9 @@ _VERSION = "0.1.0"
 # ── Config file location ──────────────────────────────────────────────────
 _CONFIG_FILENAME = "configs/settings.json"
 _HOME_CONFIG = Path.home() / ".pulsar-lab" / "settings.json"
+
+
+FC = TypeVar("FC", bound=Callable[..., Any])
 
 
 def _resolve_config_path() -> Path:
@@ -123,8 +128,8 @@ def _example_callback(cmd_name: str):
     return _cb
 
 
-def _example_option(cmd_name: str) -> click.Option:
-    """Build a ready-to-use --example click.Option for a command."""
+def _example_option(cmd_name: str) -> Callable[[FC], FC]:
+    """Build a --example decorator for a command."""
     return click.option(
         "--example",
         is_flag=True,
@@ -733,6 +738,63 @@ def cmd_doctor(ctx):
 
     if not all_critical_ok:
         sys.exit(1)
+
+
+# ── showcase ────────────────────────────────────────────────────────────────
+
+@_example_option("showcase")
+@cli.command("showcase")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=8765, type=int, show_default=True)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--topic", default="orders", show_default=True)
+@click.option("--session-root", default="artifacts/showcase", show_default=True)
+@click.option("--open-browser/--no-open-browser", default=False, show_default=True)
+@click.option("--dry-run", is_flag=True, default=False, help="Print resolved showcase config and exit")
+@click.pass_context
+def cmd_showcase(
+    ctx,
+    host,
+    port,
+    tenant,
+    namespace,
+    topic,
+    session_root,
+    open_browser,
+    dry_run,
+):
+    """Launch lightweight web UI for the full capstone showcase flow."""
+    settings = load_settings()
+    payload = {
+        "status": "ok",
+        "host": host,
+        "port": port,
+        "tenant": tenant,
+        "namespace": namespace,
+        "topic": topic,
+        "session_root": str(Path(session_root).resolve()),
+        "service_url": settings.service_url,
+        "admin_url": settings.admin_url,
+        "entrypoint": f"http://{host}:{port}",
+    }
+    if dry_run:
+        _render(ctx, "showcase", payload)
+        return
+
+    _render(ctx, "showcase", payload)
+    serve_showcase(
+        host=host,
+        port=port,
+        repo_root=Path.cwd(),
+        session_root=Path(session_root),
+        tenant=tenant,
+        namespace=namespace,
+        topic=topic,
+        service_url=settings.service_url,
+        admin_url=settings.admin_url,
+        open_browser=open_browser,
+    )
 
 
 # ── init ──────────────────────────────────────────────────────────────────

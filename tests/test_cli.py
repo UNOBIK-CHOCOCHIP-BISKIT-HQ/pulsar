@@ -55,3 +55,11 @@ def test_log_level_flag(runner, tmp_path):
     result = runner.invoke(cli, ["--log-level", "DEBUG", "slo-guardrail-eval",
                                   "--snapshot-file", str(snap_p)])
     assert result.exit_code == 0
+
+
+def test_showcase_dry_run(runner):
+    result = runner.invoke(cli, ["showcase", "--dry-run"])
+    assert result.exit_code == 0
+    data = json.loads(result.output)
+    assert data["status"] == "ok"
+    assert "entrypoint" in data

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Sequence
 
 import click
 from rich.console import Console
@@ -37,7 +38,7 @@ class RichHelpFormatter(click.HelpFormatter):
 
     def write_dl(
         self,
-        rows: list[tuple[str, str]],
+        rows: Sequence[tuple[str, str]],
         col_max: int = 30,
         col_spacing: int = 2,
     ) -> None:
