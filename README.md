@@ -1,4 +1,4 @@
-# Apache Pulsar End-to-End in Python
+# Apache Pulsar End-to-End in Python 
 
 This repository provides a practical, runnable Apache Pulsar implementation in Python:
 
