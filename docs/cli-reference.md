@@ -5,7 +5,7 @@
 ## Top-level
 
 ```
-Usage: cli [OPTIONS] COMMAND [ARGS]...
+Usage: pulsar-lab [OPTIONS] COMMAND [ARGS]...
 
   End-to-end Apache Pulsar demo CLI in Python.
 
@@ -41,7 +41,7 @@ Commands:
 ## `bootstrap`
 
 ```
-Usage: cli bootstrap [OPTIONS]
+Usage: pulsar-lab bootstrap [OPTIONS]
 
   Create tenant/namespace/partitioned topic.
 
@@ -59,7 +59,7 @@ Options:
 ## `produce`
 
 ```
-Usage: cli produce [OPTIONS]
+Usage: pulsar-lab produce [OPTIONS]
 
   Produce JSON messages.
 
@@ -80,7 +80,7 @@ Options:
 ## `consume`
 
 ```
-Usage: cli consume [OPTIONS]
+Usage: pulsar-lab consume [OPTIONS]
 
   Consume JSON messages.
 
@@ -101,7 +101,7 @@ Options:
 ## `produce-orders`
 
 ```
-Usage: cli produce-orders [OPTIONS]
+Usage: pulsar-lab produce-orders [OPTIONS]
 
   Produce typed OrderEvent messages.
 
@@ -118,7 +118,7 @@ Options:
 ## `consume-orders`
 
 ```
-Usage: cli consume-orders [OPTIONS]
+Usage: pulsar-lab consume-orders [OPTIONS]
 
   Consume typed OrderEvent messages.
 
@@ -136,7 +136,7 @@ Options:
 ## `capstone-produce`
 
 ```
-Usage: cli capstone-produce [OPTIONS]
+Usage: pulsar-lab capstone-produce [OPTIONS]
 
   Produce with adaptive partitioning + SLO guardrail + flight recording.
 
@@ -168,7 +168,7 @@ Options:
 ## `flight-replay`
 
 ```
-Usage: cli flight-replay [OPTIONS]
+Usage: pulsar-lab flight-replay [OPTIONS]
 
   Replay timeline from flight recorder.
 
@@ -184,7 +184,7 @@ Options:
 ## `schema-risk-scan`
 
 ```
-Usage: cli schema-risk-scan [OPTIONS]
+Usage: pulsar-lab schema-risk-scan [OPTIONS]
 
   Predict schema blast radius.
 
@@ -202,7 +202,7 @@ Options:
 ## `slo-guardrail-eval`
 
 ```
-Usage: cli slo-guardrail-eval [OPTIONS]
+Usage: pulsar-lab slo-guardrail-eval [OPTIONS]
 
   Evaluate SLO guardrail decisions.
 
@@ -219,7 +219,7 @@ Options:
 ## `consume-dlt`
 
 ```
-Usage: cli consume-dlt [OPTIONS]
+Usage: pulsar-lab consume-dlt [OPTIONS]
 
   Consume with Dead Letter Topic support.
 
@@ -239,7 +239,7 @@ Options:
 ## `consume-multi`
 
 ```
-Usage: cli consume-multi [OPTIONS]
+Usage: pulsar-lab consume-multi [OPTIONS]
 
   Consume from multiple topics.
 
@@ -258,14 +258,15 @@ Options:
 ## `read`
 
 ```
-Usage: cli read [OPTIONS]
+Usage: pulsar-lab read [OPTIONS]
 
   Read messages using the Reader API.
 
 Options:
   --service-url TEXT
   --topic TEXT             [required]
-  --start-message-id TEXT
+  --start-message-id TEXT  earliest|latest or ledger:entry:partition[:batch] or
+                           base64 serialized MessageId
   --max-messages INTEGER
   --timeout-ms INTEGER
   --example                Print a usage example and exit
@@ -275,7 +276,7 @@ Options:
 ## `hot-key-watch`
 
 ```
-Usage: cli hot-key-watch [OPTIONS]
+Usage: pulsar-lab hot-key-watch [OPTIONS]
 
   Live hot-key dashboard from flight recorder file.
 
@@ -292,7 +293,7 @@ Options:
 ## `status`
 
 ```
-Usage: cli status [OPTIONS]
+Usage: pulsar-lab status [OPTIONS]
 
   Check broker health, clusters, and tenants.
 
@@ -307,7 +308,7 @@ Options:
 ## `doctor`
 
 ```
-Usage: cli doctor [OPTIONS]
+Usage: pulsar-lab doctor [OPTIONS]
 
   Run environment diagnostics.
 
@@ -319,7 +320,7 @@ Options:
 ## `init`
 
 ```
-Usage: cli init [OPTIONS]
+Usage: pulsar-lab init [OPTIONS]
 
   Interactive setup wizard — write configs/settings.json.
 
@@ -331,7 +332,7 @@ Options:
 ## `config`
 
 ```
-Usage: cli config [OPTIONS] COMMAND [ARGS]...
+Usage: pulsar-lab config [OPTIONS] COMMAND [ARGS]...
 
   Manage pulsar-lab configuration.
 
@@ -347,7 +348,7 @@ Commands:
 ### `config show`
 
 ```
-Usage: cli config show [OPTIONS]
+Usage: pulsar-lab config show [OPTIONS]
 
   Show current configuration.
 
@@ -358,7 +359,7 @@ Options:
 ### `config set`
 
 ```
-Usage: cli config set [OPTIONS] ASSIGNMENT
+Usage: pulsar-lab config set [OPTIONS] ASSIGNMENT
 
   Set a config key.  Usage: pulsar-lab config set service_url=pulsar://...
 
@@ -369,7 +370,7 @@ Options:
 ### `config reset`
 
 ```
-Usage: cli config reset [OPTIONS]
+Usage: pulsar-lab config reset [OPTIONS]
 
   Reset config to defaults.
 
@@ -381,7 +382,7 @@ Options:
 ## `completion`
 
 ```
-Usage: cli completion [OPTIONS] {bash|zsh|fish}
+Usage: pulsar-lab completion [OPTIONS] {bash|zsh|fish}
 
   Generate shell completion script.
 

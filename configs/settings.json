@@ -1,0 +1,5 @@
+{
+  "service_url": "pulsar://localhost:6650",
+  "admin_url": "http://localhost:8080",
+  "cluster": "standalone"
+}

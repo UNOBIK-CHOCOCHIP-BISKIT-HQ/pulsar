@@ -167,7 +167,7 @@ def render_messages(data: dict[str, Any], title: str = "Messages") -> None:
 
 def render_capstone_produce(data: dict[str, Any]) -> None:
     metrics: dict[str, Any] = data.get("metrics", {})
-    hot_keys: list[str] = data.get("hot_keys", [])
+    hot_keys_raw = data.get("hot_keys", [])
     produced = data.get("produced", 0)
     rejected = data.get("rejected", 0)
     throttled = data.get("throttled", 0)
@@ -195,14 +195,25 @@ def render_capstone_produce(data: dict[str, Any]) -> None:
                           border_style="cyan")
 
     # ── Hot-key bar chart ─────────────────────────────────────────────────
-    if hot_keys:
+    normalized_hot_keys: list[tuple[str, float]] = []
+    if isinstance(hot_keys_raw, list):
+        for item in hot_keys_raw:
+            if isinstance(item, dict):
+                key = str(item.get("key", "unknown"))
+                ratio = float(item.get("ratio", 0.0))
+            else:
+                key = str(item)
+                ratio = 0.0
+            normalized_hot_keys.append((key, ratio))
+
+    if normalized_hot_keys:
         hk_table = Table(show_header=True, header_style="bold magenta", box=None)
         hk_table.add_column("Hot Key", style="magenta", min_width=30)
+        hk_table.add_column("Ratio", justify="right", min_width=8)
         hk_table.add_column("Bar", min_width=22)
-        for key in hot_keys[:10]:
-            ratio = 0.5  # visual placeholder (real ratio not in summary)
-            bar = _bar(ratio, 20)
-            hk_table.add_row(key, f"[red]{bar}[/]")
+        for key, ratio in normalized_hot_keys[:10]:
+            bar = f"[{_ratio_colour(ratio)}]{_bar(ratio, 20)}[/]"
+            hk_table.add_row(key, f"{ratio:.4f}", bar)
         hk_panel = Panel(hk_table, title="[bold magenta]Hot Keys[/]", border_style="magenta")
     else:
         hk_panel = Panel("[dim]No hot keys detected.[/]", title="Hot Keys", border_style="dim")
@@ -217,7 +228,16 @@ def render_slo_guardrail_eval(data: dict[str, Any]) -> None:
         console.print("[yellow]No decisions.[/]")
         return
 
-    table = Table(title="SLO Guardrail Evaluation", show_lines=True, header_style="bold cyan")
+    targets = data.get("targets", {})
+    max_p99 = float(targets.get("max_p99_latency_ms", 0) or 0)
+    max_backlog = float(targets.get("max_backlog", 0) or 0)
+    max_err = float(targets.get("max_error_rate", 0) or 0)
+    soft_limit_ratio = data.get("soft_limit_ratio", None)
+    title = "SLO Guardrail Evaluation"
+    if isinstance(soft_limit_ratio, (int, float)):
+        title += f" (soft limit: {soft_limit_ratio:.2f})"
+
+    table = Table(title=title, show_lines=True, header_style="bold cyan")
     table.add_column("#", justify="right", style="dim", width=4)
     table.add_column("Action", min_width=10)
     table.add_column("Reason", overflow="fold", max_width=40)
@@ -239,10 +259,10 @@ def render_slo_guardrail_eval(data: dict[str, Any]) -> None:
         bl = int(snap.get("backlog", 0))
         er = float(snap.get("error_rate", 0))
 
-        # Compute ratios for visual bars (use risk_index as proxy if available)
-        lat_ratio = risk  # rough proxy
-        bl_ratio = risk
-        err_ratio = risk
+        # Compute true per-dimension SLO utilization ratios when targets are available.
+        lat_ratio = (p99 / max_p99) if max_p99 > 0 else risk
+        bl_ratio = (bl / max_backlog) if max_backlog > 0 else risk
+        err_ratio = (er / max_err) if max_err > 0 else risk
 
         colour = _ACTION_COLOURS.get(action, "")
         bar_p99 = f"[{_ratio_colour(lat_ratio)}]{_bar(lat_ratio, 20)}[/]"

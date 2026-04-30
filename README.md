@@ -67,6 +67,23 @@ For non-interactive mode:
 make demo-auto
 ```
 
+TA-ready full showcase (all major commands + capstone flow):
+
+```bash
+bash scripts/ta_showcase_demo.sh
+```
+
+See [`docs/TA_SHOWCASE_RUNBOOK.md`](docs/TA_SHOWCASE_RUNBOOK.md) for the narrated manual walkthrough.
+
+## Configuration Precedence
+
+Command defaults are resolved in this order:
+
+1. Explicit CLI flag (`--service-url`, `--admin-url`, etc.)
+2. Environment variables (`PULSAR_SERVICE_URL`, `PULSAR_ADMIN_URL`, `PULSAR_CLUSTER`)
+3. Config file (`configs/settings.json` or `~/.pulsar-lab/settings.json`)
+4. Built-in defaults
+
 ## Output Modes
 
 By default `pulsar-lab` detects whether stdout is a terminal:

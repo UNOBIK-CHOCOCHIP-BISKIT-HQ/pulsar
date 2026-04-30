@@ -46,6 +46,13 @@ Examples:
 
 ## Configuration
 
+Configuration precedence:
+
+1. Explicit CLI flags
+2. Environment variables
+3. Config file (`configs/settings.json` if repo-local `configs/` exists, otherwise `~/.pulsar-lab/settings.json`)
+4. Built-in defaults
+
 Environment variable defaults:
 
 - `PULSAR_SERVICE_URL=pulsar://localhost:6650`

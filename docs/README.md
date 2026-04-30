@@ -5,6 +5,7 @@ This folder contains both practical runbooks and theory.
 - `getting-started.md`: setup, run, and verify locally.
 - `architecture.md`: what each module does and how data flows.
 - `cli-demos.md`: copy-paste command demos with expected output style.
+- `TA_SHOWCASE_RUNBOOK.md`: end-to-end live demo script and talking points.
 - `pulsar_beginners_to_pro.tex`: complete beginner-to-pro Apache Pulsar guide in LaTeX.
 - `CAPSTONE_OVERVIEW.md`: capstone scope and subsystem map.
 - `DESIGN_DOC.md`: design and tradeoffs of signature subsystems.
@@ -19,11 +20,12 @@ Recommended order:
 
 1. `getting-started.md`
 2. `cli-demos.md`
-3. `architecture.md`
-4. `pulsar_beginners_to_pro.tex`
-5. `CAPSTONE_OVERVIEW.md`
-6. `DESIGN_DOC.md`
-7. `PAPER_REPORT.md`
+3. `TA_SHOWCASE_RUNBOOK.md`
+4. `architecture.md`
+5. `pulsar_beginners_to_pro.tex`
+6. `CAPSTONE_OVERVIEW.md`
+7. `DESIGN_DOC.md`
+8. `PAPER_REPORT.md`
 
 Build the LaTeX guide as PDF:
 

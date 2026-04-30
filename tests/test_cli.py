@@ -40,6 +40,7 @@ def test_slo_guardrail_eval(runner, tmp_path):
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert data["status"] == "ok"
+    assert data["targets"]["max_p99_latency_ms"] == 200.0
     assert len(data["decisions"]) == 1
 
 

@@ -25,7 +25,7 @@ from .capstone import (
 )
 from .capstone.schema_risk import render_schema_risk_markdown
 from .capstone.slo_guardrail import PIDGuardrailController
-from .config import DEFAULT_ADMIN_URL, DEFAULT_CLUSTER, DEFAULT_SERVICE_URL, load_settings
+from .config import DEFAULT_ADMIN_URL, DEFAULT_CLUSTER, DEFAULT_SERVICE_URL, load_settings, resolve_config_path
 from .consumer import consume_json_messages, consume_multi_topic, consume_order_events, consume_with_dlt
 from .dashboard import watch_flight_file
 from .producer import (
@@ -62,6 +62,7 @@ from .tui.renderers import (
 # ── Version ───────────────────────────────────────────────────────────────
 _VERSION = "0.1.0"
 
+<<<<<<< HEAD
 # ── Config file location ──────────────────────────────────────────────────
 _CONFIG_FILENAME = "configs/settings.json"
 _HOME_CONFIG = Path.home() / ".pulsar-lab" / "settings.json"
@@ -75,15 +76,22 @@ def _resolve_config_path() -> Path:
     return local if local.parent.exists() else _HOME_CONFIG
 
 
+=======
+>>>>>>> 09db37e (some changes)
 def _load_config_file() -> dict[str, Any]:
-    p = _resolve_config_path()
+    p = resolve_config_path()
     if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
+        try:
+            payload = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {}
+        if isinstance(payload, dict):
+            return payload
     return {}
 
 
 def _save_config_file(cfg: dict[str, Any]) -> Path:
-    p = _resolve_config_path()
+    p = resolve_config_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
     return p
@@ -365,13 +373,15 @@ def cmd_capstone_produce(ctx, service_url, topic, count, interval_ms, key_space,
         snapshots = load_snapshot_sequence(snapshot_file) if snapshot_file else None
         recorder = FlightRecorder(record_file) if record_file else None
 
-        result = produce_capstone_messages(
-            service_url=service_url, topic=topic, count=count, interval_ms=interval_ms,
-            key_space=key_space, compression=compression, batching_enabled=not no_batching,
-            partitioner=partitioner, guardrail=guardrail, snapshots=snapshots, recorder=recorder,
-        )
-        if recorder is not None:
-            recorder.close()
+        try:
+            result = produce_capstone_messages(
+                service_url=service_url, topic=topic, count=count, interval_ms=interval_ms,
+                key_space=key_space, compression=compression, batching_enabled=not no_batching,
+                partitioner=partitioner, guardrail=guardrail, snapshots=snapshots, recorder=recorder,
+            )
+        finally:
+            if recorder is not None:
+                recorder.close()
 
         payload: dict[str, Any] = {
             "status": "ok",
@@ -460,7 +470,7 @@ def cmd_schema_risk_scan(ctx, old_schema, new_schema, registry, output_json, out
 @click.option("--soft-limit-ratio", default=0.8, type=float)
 @click.pass_context
 def cmd_slo_guardrail_eval(ctx, snapshot_file, max_p99_latency_ms, max_backlog,
-                            max_error_rate, soft_limit_ratio):
+                           max_error_rate, soft_limit_ratio):
     """Evaluate SLO guardrail decisions."""
     try:
         controller = SLOGuardrailController(
@@ -480,7 +490,20 @@ def cmd_slo_guardrail_eval(ctx, snapshot_file, max_p99_latency_ms, max_backlog,
             }
             for snap in snapshots
         ]
-        _render(ctx, "slo-guardrail-eval", {"status": "ok", "decisions": decisions})
+        _render(
+            ctx,
+            "slo-guardrail-eval",
+            {
+                "status": "ok",
+                "targets": {
+                    "max_p99_latency_ms": max_p99_latency_ms,
+                    "max_backlog": max_backlog,
+                    "max_error_rate": max_error_rate,
+                },
+                "soft_limit_ratio": soft_limit_ratio,
+                "decisions": decisions,
+            },
+        )
     except Exception as exc:
         render_error(f"slo-guardrail-eval failed: {exc}")
         sys.exit(1)
@@ -548,7 +571,11 @@ def cmd_consume_multi(ctx, service_url, topics, subscription, consumer_name, con
 @cli.command("read")
 @click.option("--service-url", default=lambda: load_settings().service_url)
 @click.option("--topic", required=True)
-@click.option("--start-message-id", default="earliest")
+@click.option(
+    "--start-message-id",
+    default="earliest",
+    help="earliest|latest or ledger:entry:partition[:batch] or base64 serialized MessageId",
+)
 @click.option("--max-messages", default=10, type=int)
 @click.option("--timeout-ms", default=5000, type=int)
 @click.pass_context
@@ -804,7 +831,7 @@ def cmd_showcase(
 def cmd_init(force):
     """Interactive setup wizard — write configs/settings.json."""
     existing = _load_config_file()
-    config_path = _resolve_config_path()
+    config_path = resolve_config_path()
 
     if existing and not force:
         console.print(f"[yellow]Config already exists at [cyan]{config_path}[/][/]")
@@ -848,7 +875,7 @@ def cmd_config_show(ctx):
     }
     file_cfg = _load_config_file()
     if file_cfg:
-        cfg["config_file"] = str(_resolve_config_path())
+        cfg["config_file"] = str(resolve_config_path())
     fmt = _get_fmt(ctx)
     if fmt == "pretty":
         render_config(cfg)
@@ -937,3 +964,7 @@ def _dry_run_produce(count: int, key_space: int, prefix: str = "customer") -> No
 
 
 main = cli
+
+
+if __name__ == "__main__":
+    main()
