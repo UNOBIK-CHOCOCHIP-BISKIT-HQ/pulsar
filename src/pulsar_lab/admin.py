@@ -99,3 +99,23 @@ class PulsarAdmin:
             topic=f"persistent://{tenant}/{namespace}/{topic}",
             partitions=partitions,
         )
+
+    def get_subscriptions(self, tenant: str, namespace: str, topic: str) -> list[str]:
+        response = self._request(
+            "GET",
+            f"/admin/v2/persistent/{tenant}/{namespace}/{topic}/subscriptions",
+            ok_codes=(200, 404),
+        )
+        return response.json() if response.status_code == 200 else []
+
+    def clear_topic_backlog(self, tenant: str, namespace: str, topic: str) -> int:
+        subscriptions = self.get_subscriptions(tenant, namespace, topic)
+        cleared = 0
+        for sub in subscriptions:
+            self._request(
+                "POST",
+                f"/admin/v2/persistent/{tenant}/{namespace}/{topic}/subscription/{sub}/skip_all",
+                ok_codes=(204, 200, 404, 412),
+            )
+            cleared += 1
+        return cleared

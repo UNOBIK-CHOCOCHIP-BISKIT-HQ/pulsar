@@ -15,6 +15,14 @@ class SLOTargets:
     max_backlog: int
     max_error_rate: float
 
+    def __post_init__(self) -> None:
+        if self.max_p99_latency_ms <= 0:
+            raise ValueError("max_p99_latency_ms must be > 0")
+        if self.max_backlog <= 0:
+            raise ValueError("max_backlog must be > 0")
+        if self.max_error_rate <= 0:
+            raise ValueError("max_error_rate must be > 0")
+
 
 @dataclass(frozen=True)
 class SystemSnapshot:
@@ -148,6 +156,13 @@ class PIDGuardrailController:
     def decide(self, snapshot: SystemSnapshot) -> GuardrailDecision:
         ratios = self._ratios(snapshot)
         worst = max(ratios.values())
+        
+        # Detect cyclical mock jump (massive sudden drop) and reset PID state
+        if self._last_worst is not None and (self._last_worst - worst) > 0.5:
+            logger.debug("Cyclical jump detected, resetting PID state")
+            self._integral = 0.0
+            self._last_worst = None
+
         error = worst - self.soft_limit_ratio
         proportional = self.kp * error
         self._integral = max(0.0, min(4.0, self._integral + self.ki * error))

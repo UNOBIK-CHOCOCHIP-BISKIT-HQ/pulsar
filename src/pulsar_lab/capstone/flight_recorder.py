@@ -56,6 +56,7 @@ class FlightRecorder:
             }
         logger.debug("Recording event type=%s stream=%s", row.get("event_type"), row.get("stream"))
         self._fh.write(json.dumps(row, sort_keys=True) + "\n")
+        self._fh.flush()
 
     def close(self) -> None:
         self._fh.close()
@@ -105,4 +106,3 @@ def replay_recording(path: str | Path, options: ReplayOptions | None = None) -> 
         last_ts = current_ts
 
     return replayed
-

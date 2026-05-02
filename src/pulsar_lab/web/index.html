@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pulsar Lab Showcase</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="topbar">
+    <div style="flex:1 1 auto">
+      <h1>Pulsar Capstone Showcase</h1>
+      <p>Presenter-friendly live demo: data plane + control plane + artifacts + recovery.</p>
+    </div>
+    <a href="visualization.html" class="btn viz">Educational Visualization ✨</a>
+    <button class="btn start" onclick="startRun()">Start Demo</button>
+    <button class="btn reset" onclick="resetRun()">Reset</button>
+    <button class="btn ghost" onclick="refresh()">Refresh</button>
+    <span class="pill pending" id="statusPill">idle</span>
+  </div>
+
+  <div class="layout">
+    <div class="twocol">
+      <div class="card" id="meta"></div>
+      <div class="card" id="map"></div>
+    </div>
+    <div class="card" id="recovery"></div>
+    <div class="card" id="artifacts"></div>
+    <div class="card" id="trace"></div>
+  </div>
+
+  <div class="card" style="margin-top:20px; padding-bottom: 20px;">
+    <h3>Real-Time SLO Metrics</h3>
+    <div class="muted small" style="margin-bottom:15px;">Live P99 Latency & Risk Index plotted from Capstone Guardrail flight recorder</div>
+    <div style="position: relative; width: 100%; height: 200px; background:var(--bg); border:1px solid var(--border); border-radius:6px; overflow:hidden;">
+      <canvas id="metricsChart" style="display:block; width:100%; height:100%;"></canvas>
+    </div>
+  </div>
+
+  <div id="stages" style="margin-top:20px"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

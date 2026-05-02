@@ -27,7 +27,7 @@ class AdaptiveKeyPartitioner:
         self,
         *,
         window_size: int = 500,
-        min_messages_for_adaptation: int = 40,
+        min_messages_for_adaptation: int = 10,
         hot_key_threshold: float = 0.20,
         max_shards: int = 8,
     ) -> None:

@@ -25,7 +25,7 @@ pulsar-lab consume --topic persistent://acme/retail/orders --subscription ops-he
 ## 4. Replay workflow
 
 ```bash
-python -m pulsar_lab.cli flight-replay --record-file artifacts/flight/incident_demo.jsonl --speed 20
+pulsar-lab flight-replay --record-file artifacts/flight/incident_demo.jsonl --speed 20
 ```
 
 ## 5. Fault drill workflow

@@ -194,5 +194,6 @@ See the [`docs/`](docs) directory for:
 - Getting started guide
 - CLI demos and transcripts
 - Architecture/flow explanation
+- Presentation/viva guide (`docs/PRESENTATION_GUIDE.md`)
 - [`cli-reference.md`](docs/cli-reference.md) — auto-generated CLI reference (`make docs` to regenerate)
 - `pulsar_beginners_to_pro.tex` (beginner-to-advanced deep learning guide)

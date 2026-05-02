@@ -604,81 +604,287 @@ class ShowcaseApp:
             mime = "text/plain; charset=utf-8"
         return _safe_read_text(artifact_path), mime
 
+    def trace_tail(self, tail: int = 120) -> str:
+        tail = max(1, min(int(tail), 2000))
+        status = self.status_dict()
+        path = status.get("log_file")
+        if not path:
+            return ""
+        log_path = Path(path).resolve()
+        session_root = self.session_root.resolve()
+        if not log_path.is_file():
+            return ""
+        if not log_path.is_relative_to(session_root):
+            raise PermissionError("trace log outside session root")
+
+        try:
+            size = log_path.stat().st_size
+            start = max(0, size - 256_000)
+            with log_path.open("rb") as fh:
+                fh.seek(start)
+                chunk = fh.read()
+            text = chunk.decode("utf-8", errors="replace")
+        except Exception as exc:
+            return f"Unable to read trace: {exc}"
+
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        return "\n".join(lines[-tail:]) + ("\n" if lines else "")
+
 
 def _index_html() -> str:
     return """<!doctype html>
-<html lang="en"><head><meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pulsar Lab Showcase</title>
-<style>
-body{font-family:system-ui,Arial,sans-serif;margin:24px;background:#0b1020;color:#e8ecff}
-h1,h2,h3{margin:0 0 10px}
-button{margin-right:8px;padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
-.start{background:#2ec27e}.reset{background:#f6d32d}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.card{background:#121a35;border:1px solid #263158;border-radius:10px;padding:12px;margin:10px 0}
-.ok{color:#57e389}.fail{color:#ff6b6b}.pending{color:#8f9bbf}.run{color:#8cc2ff}
-.stage-list{padding-left:18px;margin:6px 0}
-code,pre{background:#0a122a;border-radius:8px;padding:10px;display:block;overflow:auto}
-.mono{font-family:ui-monospace,monospace}
-a{color:#90c2ff}
-</style></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pulsar Lab Showcase</title>
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#121a35; --panel2:#0a122a; --border:#263158; --text:#e8ecff; --muted:#8f9bbf;
+      --ok:#57e389; --warn:#f6d32d; --run:#8cc2ff; --fail:#ff6b6b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:22px;background:var(--bg);color:var(--text)}
+    h1{margin:0 0 6px;font-size:22px}
+    p{margin:6px 0 0;color:var(--muted)}
+    .topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .btn{padding:10px 14px;border-radius:10px;border:1px solid transparent;cursor:pointer;font-weight:800}
+    .btn.start{background:var(--ok);color:#081316}
+    .btn.reset{background:var(--warn);color:#1a1400}
+    .btn.ghost{background:transparent;border-color:var(--border);color:var(--text)}
+    .pill{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
+    .pill.ok{color:var(--ok);border-color:rgba(87,227,137,.35)}
+    .pill.fail{color:var(--fail);border-color:rgba(255,107,107,.35)}
+    .pill.run{color:var(--run);border-color:rgba(140,194,255,.35)}
+    .pill.pending{color:var(--muted)}
+    .layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    @media (max-width: 980px){ .layout{grid-template-columns:1fr} }
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px}
+    .card h3{margin:0 0 10px;font-size:14px;letter-spacing:.2px}
+    .muted{color:var(--muted)}
+    code,pre{background:var(--panel2);border-radius:12px;padding:10px;display:block;overflow:auto;border:1px solid rgba(38,49,88,.55)}
+    pre{max-height:320px}
+    .mono{font-family:var(--mono)}
+    a{color:#90c2ff}
+    .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px}
+    .kv b{color:var(--muted);font-weight:700}
+    .progress{height:10px;background:#0a1023;border:1px solid rgba(38,49,88,.65);border-radius:999px;overflow:hidden}
+    .progress > div{height:100%;background:linear-gradient(90deg, rgba(87,227,137,.95), rgba(140,194,255,.95));width:0%}
+    details.stage{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:10px 0}
+    details.stage summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
+    details.stage summary::-webkit-details-marker{display:none}
+    .stepno{width:34px;height:28px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+      background:#0a1023;border:1px solid rgba(38,49,88,.65);color:var(--muted);font-weight:800}
+    .stitle{font-weight:900}
+    .smeta{margin-left:auto;display:flex;align-items:center;gap:8px}
+    .note{margin-top:10px;color:var(--muted)}
+    .note b{color:var(--text)}
+    .twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width: 980px){ .twocol{grid-template-columns:1fr} }
+    .small{font-size:12px}
+    .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .input{background:#0a1023;border:1px solid rgba(38,49,88,.65);color:var(--text);border-radius:10px;padding:8px 10px}
+  </style>
+</head>
 <body>
-<h1>Pulsar Capstone Showcase</h1>
-<p>Guided, presenter-friendly live demo with mandatory capstone and expanded feature paths.</p>
-<button class="start" onclick="startRun()">Start full showcase</button>
-<button class="reset" onclick="resetRun()">Reset session</button>
-<div class="grid">
-  <div>
-    <div id="meta" class="card"></div>
-    <div id="map" class="card"></div>
-    <div id="recovery" class="card"></div>
+  <div class="topbar">
+    <div style="flex:1 1 auto">
+      <h1>Pulsar Capstone Showcase</h1>
+      <p>Presenter-friendly live demo: data plane + control plane + artifacts + recovery.</p>
+    </div>
+    <button class="btn start" onclick="startRun()">Start</button>
+    <button class="btn reset" onclick="resetRun()">Reset</button>
+    <button class="btn ghost" onclick="refresh()">Refresh</button>
+    <span class="pill pending" id="statusPill">idle</span>
   </div>
-  <div>
-    <div id="artifacts" class="card"></div>
+
+  <div class="layout">
+    <div class="twocol" style="grid-column:1 / -1">
+      <div class="card" id="meta"></div>
+      <div class="card" id="map"></div>
+    </div>
+    <div class="card" id="recovery"></div>
+    <div class="card" id="artifacts"></div>
+    <div class="card" id="trace"></div>
   </div>
-</div>
-<div id="stages"></div>
-<script>
-async function api(path, opts){const r=await fetch(path,opts); if(!r.ok){throw new Error(await r.text())}; return r.headers.get('content-type')?.includes('application/json')?r.json():r.text();}
-async function startRun(){await api('/api/start',{method:'POST'}); refresh();}
-async function resetRun(){await api('/api/reset',{method:'POST'}); refresh();}
-function klass(s){if(s==='success') return 'ok'; if(s==='failed') return 'fail'; if(s==='running') return 'run'; return 'pending';}
-const NAME_MAP = {
-  preflight: "Preflight health checks",
-  bootstrap: "Bootstrap topic path",
-  json_roundtrip: "JSON produce/consume path",
-  typed_schema_path: "Typed schema path",
-  capstone_produce: "Capstone adaptive + guardrail run",
-  flight_replay: "Flight replay path",
-  schema_risk_scan: "Schema risk scan path",
-  slo_guardrail_eval: "SLO guardrail evaluation path",
-  final_summary: "Final recap report"
-};
-async function showArtifact(name){const txt=await api('/api/artifact?name='+encodeURIComponent(name)); document.getElementById('artifacts').innerHTML='<h3>Artifact: '+name+'</h3><pre>'+String(txt).replaceAll('<','&lt;')+'</pre>';}
-async function refresh(){
-  const st=await api('/api/status');
-  const total=(st.stages||[]).length;
-  const done=(st.stages||[]).filter(s=>s.status==='success').length;
-  const running=(st.stages||[]).findIndex(s=>s.status==='running');
-  const nextIdx=running>=0?running+1:(done<total?done+1:total);
-  document.getElementById('meta').innerHTML=
-    '<h3>Session status</h3>'+
-    '<b>Status:</b> <span class="'+klass(st.status)+'">'+st.status+'</span><br/>'+
-    '<b>Progress:</b> '+done+'/'+total+' complete (next: step '+nextIdx+')<br/>'+
-    '<b>Session:</b> <span class="mono">'+(st.session_dir||'n/a')+'</span><br/>'+
-    '<b>Error:</b> '+(st.error||'none');
-  const mapRows=(st.stages||[]).map((s,i)=>'<li><span class="'+klass(s.status)+'">['+s.status+']</span> <b>'+(i+1)+'. '+(NAME_MAP[s.name]||s.name)+'</b></li>').join('');
-  document.getElementById('map').innerHTML='<h3>Demo map</h3><ol class="stage-list">'+mapRows+'</ol>';
-  const recover=(st.recovery_actions||[]).length?(st.recovery_actions||[]).map(x=>'<li>'+x+'</li>').join(''):'<li>None needed.</li>';
-  document.getElementById('recovery').innerHTML='<h3>Recovery actions</h3><ul class="stage-list">'+recover+'</ul>';
-  const cards=(st.stages||[]).map((s,i)=>'<div class="card"><h3>Step '+(i+1)+': '+(NAME_MAP[s.name]||s.name)+'</h3><div><b>Status:</b> <span class="'+klass(s.status)+'">'+s.status+'</span></div><div><b>What this proves:</b> '+s.what_this_proves+'</div><div><b>Details:</b> <code>'+JSON.stringify(s.details||{},null,2)+'</code></div><div><b>Error:</b> '+(s.error||'none')+'</div></div>');
-  document.getElementById('stages').innerHTML=cards.join('');
-  const artifactLinks=Object.keys(st.artifacts||{}).map(n=>'<li><a href="#" onclick="showArtifact(\\''+n+'\\');return false;">'+n+'</a> <small>'+(st.artifacts[n]||'')+'</small></li>').join('');
-  document.getElementById('artifacts').innerHTML='<h3>Artifacts & recap</h3><p>Use artifacts to narrate each path and capstone proof point.</p><ul>'+artifactLinks+'</ul>';
-}
-setInterval(refresh, 2000); refresh();
-</script></body></html>"""
+
+  <div id="stages" style="margin-top:10px"></div>
+
+  <script>
+    async function api(path, opts){
+      const r=await fetch(path,opts);
+      if(!r.ok){ throw new Error(await r.text()) }
+      return r.headers.get('content-type')?.includes('application/json') ? r.json() : r.text();
+    }
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('\"','&quot;')
+        .replaceAll(\"'\",'&#39;');
+    }
+    async function startRun(){ await api('/api/start',{method:'POST'}); await refresh(); }
+    async function resetRun(){ await api('/api/reset',{method:'POST'}); await refresh(); }
+    function klass(s){ if(s==='success') return 'ok'; if(s==='failed') return 'fail'; if(s==='running') return 'run'; return 'pending'; }
+    function fmtDurMs(started, finished){
+      if(!started) return '';
+      const a=Date.parse(started); const b=finished?Date.parse(finished):Date.now();
+      if(!Number.isFinite(a)||!Number.isFinite(b)) return '';
+      const ms=Math.max(0, b-a);
+      if(ms<1000) return ms+'ms';
+      const s=(ms/1000);
+      if(s<60) return s.toFixed(1)+'s';
+      const m=Math.floor(s/60), rs=(s%60).toFixed(0).padStart(2,'0');
+      return m+'m'+rs+'s';
+    }
+    const NAME_MAP = {
+      preflight: "Preflight checks",
+      bootstrap: "Bootstrap tenant/namespace/topic",
+      json_roundtrip: "JSON produce/consume roundtrip",
+      typed_schema_path: "Typed schema producer/consumer",
+      capstone_produce: "Capstone: adaptive + guardrail",
+      flight_replay: "Replay captured timeline",
+      schema_risk_scan: "Schema risk blast-radius scan",
+      slo_guardrail_eval: "Repro guardrail decisions",
+      final_summary: "Final recap report"
+    };
+    const PRESENTER_NOTES = {
+      preflight: "Proves demo environment is recoverable (Docker + deps + readiness).",
+      bootstrap: "Proves we can provision control-plane entities (tenant/ns/topic).",
+      json_roundtrip: "Proves basic data-plane correctness (producer → broker → consumer).",
+      typed_schema_path: "Proves typed schema path works and enforces structure.",
+      capstone_produce: "Proves control-plane safeguards: hot-key sharding + SLO actions + recording.",
+      flight_replay: "Proves incidents are replayable and explainable from a timeline.",
+      schema_risk_scan: "Proves schema changes are assessed before rollout (blast radius).",
+      slo_guardrail_eval: "Proves decisions are reproducible from snapshots (determinism).",
+      final_summary: "Leaves artifacts you can show/submit and re-run later."
+    };
+
+    let FOLLOW=true;
+    async function showArtifact(name){
+      const txt=await api('/api/artifact?name='+encodeURIComponent(name));
+      const header='<div class=\"toolbar\"><b>Artifact:</b> <span class=\"mono\">'+escapeHtml(name)+'</span>'+
+        '<a class=\"pill\" style=\"text-decoration:none\" target=\"_blank\" href=\"/api/artifact?name='+encodeURIComponent(name)+'\">open</a>'+
+        '<button class=\"btn ghost\" style=\"padding:6px 10px\" onclick=\"renderArtifactList()\">back</button></div>';
+      document.getElementById('artifacts').innerHTML='<h3>Artifacts</h3>'+header+'<pre>'+escapeHtml(txt)+'</pre>';
+    }
+    function renderArtifactListFromState(st){
+      const entries=Object.entries(st.artifacts||{});
+      if(!entries.length){
+        document.getElementById('artifacts').innerHTML='<h3>Artifacts</h3><div class=\"muted\">No artifacts yet. Start the run.</div>';
+        return;
+      }
+      const links=entries.sort((a,b)=>a[0].localeCompare(b[0])).map(([n,p]) =>
+        '<li><a href=\"#\" onclick=\"showArtifact(\\''+escapeHtml(n)+'\\');return false;\">'+escapeHtml(n)+'</a>'+
+        ' <span class=\"muted small\">'+escapeHtml(p)+'</span></li>'
+      ).join('');
+      document.getElementById('artifacts').innerHTML=
+        '<h3>Artifacts</h3>'+
+        '<div class=\"muted small\">Click an artifact to preview; use “open” to open raw output in a new tab.</div>'+
+        '<ul>'+links+'</ul>';
+    }
+    async function renderArtifactList(){
+      const st=await api('/api/status');
+      renderArtifactListFromState(st);
+    }
+
+    async function refresh(){
+      const st=await api('/api/status');
+      const total=(st.stages||[]).length || 1;
+      const done=(st.stages||[]).filter(s=>s.status==='success').length;
+      const runningIdx=(st.stages||[]).findIndex(s=>s.status==='running');
+      const pct=Math.round((done/total)*100);
+
+      const pill=document.getElementById('statusPill');
+      pill.className='pill '+klass(st.status);
+      pill.textContent=st.status;
+
+      const progBar='<div class=\"progress\" title=\"'+pct+'%\"><div style=\"width:'+pct+'%\"></div></div>';
+      document.getElementById('meta').innerHTML=
+        '<h3>Session</h3>'+
+        '<div class=\"kv\">'+
+          '<b>Status</b><div><span class=\"pill '+klass(st.status)+'\">'+escapeHtml(st.status)+'</span></div>'+
+          '<b>Progress</b><div>'+done+'/'+total+' ('+pct+'%)'+progBar+'</div>'+
+          '<b>Session dir</b><div class=\"mono small\">'+escapeHtml(st.session_dir||'n/a')+'</div>'+
+          '<b>Trace log</b><div class=\"mono small\">'+escapeHtml(st.log_file||'n/a')+'</div>'+
+          '<b>Error</b><div class=\"small\">'+escapeHtml(st.error||'none')+'</div>'+
+        '</div>'+
+        '<div class=\"row\" style=\"margin-top:10px\">'+
+          '<label class=\"pill pending\"><input type=\"checkbox\" '+(FOLLOW?'checked':'')+' onchange=\"FOLLOW=this.checked\"/> follow</label>'+
+          '<span class=\"pill pending\">refresh: 2s</span>'+
+        '</div>';
+
+      const mapRows=(st.stages||[]).map((s,i)=>{
+        const nm=(NAME_MAP[s.name]||s.name);
+        const dur=fmtDurMs(s.started_at, s.finished_at);
+        return '<li><span class=\"pill '+klass(s.status)+'\">'+escapeHtml(s.status)+'</span> '+
+          '<b>'+(i+1)+'. '+escapeHtml(nm)+'</b> <span class=\"muted small\">'+escapeHtml(dur)+'</span></li>';
+      }).join('');
+      document.getElementById('map').innerHTML=
+        '<h3>Demo map</h3>'+
+        '<div class=\"muted small\">This is your live checklist. Expand the running step below to narrate.</div>'+
+        '<ol style=\"padding-left:18px;margin:8px 0\">'+mapRows+'</ol>';
+
+      const recover=(st.recovery_actions||[]).length
+        ? (st.recovery_actions||[]).map(x=>'<li>'+escapeHtml(x)+'</li>').join('')
+        : '<li class=\"muted\">None needed.</li>';
+      document.getElementById('recovery').innerHTML=
+        '<h3>Recovery actions</h3>'+
+        '<div class=\"muted small\">If a stage fails, read this list out loud and apply one fix.</div>'+
+        '<ul style=\"padding-left:18px;margin:8px 0\">'+recover+'</ul>';
+
+      if(!document.getElementById('artifacts').innerHTML.includes('Artifact:')){
+        renderArtifactListFromState(st);
+      }
+
+      const tailEl=document.getElementById('traceTail');
+      const tailN = Number(tailEl ? tailEl.value : 120) || 120;
+      let traceTxt='';
+      try { traceTxt = await api('/api/trace?tail='+encodeURIComponent(tailN)); } catch(e){ traceTxt = 'Trace unavailable: '+e; }
+      document.getElementById('trace').innerHTML=
+        '<h3>Trace tail</h3>'+
+        '<div class=\"toolbar\">'+
+          '<span class=\"muted small\">Last</span> <input id=\"traceTail\" class=\"input\" style=\"width:80px\" value=\"'+tailN+'\" />'+
+          '<span class=\"muted small\">lines</span>'+
+          '<button class=\"btn ghost\" style=\"padding:6px 10px\" onclick=\"refresh()\">refresh</button>'+
+        '</div>'+
+        '<pre class=\"small\">'+escapeHtml(traceTxt||'')+'</pre>';
+
+      const cards=(st.stages||[]).map((s,i)=>{
+        const nm=(NAME_MAP[s.name]||s.name);
+        const status=klass(s.status);
+        const dur=fmtDurMs(s.started_at, s.finished_at);
+        const open = (s.status==='running') || (st.status==='failed' && s.status==='failed');
+        const note = PRESENTER_NOTES[s.name] || '';
+        return '<details class=\"stage\" '+(open?'open':'')+' id=\"step-'+(i+1)+'\">'+
+          '<summary>'+
+            '<div class=\"stepno\">'+(i+1)+'</div>'+
+            '<div><div class=\"stitle\">'+escapeHtml(nm)+'</div><div class=\"muted small\">'+escapeHtml(s.what_this_proves||'')+'</div></div>'+
+            '<div class=\"smeta\">'+
+              '<span class=\"pill '+status+'\">'+escapeHtml(s.status)+'</span>'+
+              '<span class=\"pill pending\">'+escapeHtml(dur||'')+'</span>'+
+            '</div>'+
+          '</summary>'+
+          '<div class=\"note\"><b>Presenter note:</b> '+escapeHtml(note)+'</div>'+
+          '<div class=\"note\"><b>Details:</b></div>'+
+          '<pre class=\"small\">'+escapeHtml(JSON.stringify(s.details||{}, null, 2))+'</pre>'+
+          '<div class=\"note\"><b>Error:</b> '+escapeHtml(s.error||'none')+'</div>'+
+        '</details>';
+      }).join('');
+      document.getElementById('stages').innerHTML=cards;
+
+      if(FOLLOW && runningIdx >= 0){
+        const el=document.getElementById('step-'+(runningIdx+1));
+        if(el){ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }
+      }
+    }
+    setInterval(refresh, 2000);
+    refresh();
+  </script>
+</body>
+</html>"""
 
 
 def serve_showcase(
@@ -721,10 +927,30 @@ def serve_showcase(
             self.end_headers()
             self.wfile.write(raw)
 
+        def _serve_static(self, filename: str, content_type: str) -> None:
+            web_dir = Path(__file__).parent / "web"
+            file_path = web_dir / filename
+            if not file_path.exists():
+                self._write_json({"status": "error", "error": "not found"}, status=404)
+                return
+            self._write_text(file_path.read_text(encoding="utf-8"), content_type)
+
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
-            if parsed.path == "/":
-                self._write_text(_index_html(), "text/html; charset=utf-8")
+            if parsed.path in ("/", "/index.html"):
+                self._serve_static("index.html", "text/html; charset=utf-8")
+                return
+            if parsed.path == "/visualization.html":
+                self._serve_static("visualization.html", "text/html; charset=utf-8")
+                return
+            if parsed.path == "/styles.css":
+                self._serve_static("styles.css", "text/css")
+                return
+            if parsed.path == "/app.js":
+                self._serve_static("app.js", "application/javascript")
+                return
+            if parsed.path == "/viz.js":
+                self._serve_static("viz.js", "application/javascript")
                 return
             if parsed.path == "/api/status":
                 self._write_json(app.status_dict())
@@ -734,6 +960,14 @@ def serve_showcase(
                 try:
                     text, mime = app.artifact_content(name)
                     self._write_text(text, mime)
+                except Exception as exc:
+                    self._write_json({"status": "error", "error": str(exc)}, status=404)
+                return
+            if parsed.path == "/api/trace":
+                tail_raw = parse_qs(parsed.query).get("tail", ["120"])[0]
+                try:
+                    text = app.trace_tail(int(tail_raw))
+                    self._write_text(text, "text/plain; charset=utf-8")
                 except Exception as exc:
                     self._write_json({"status": "error", "error": str(exc)}, status=404)
                 return

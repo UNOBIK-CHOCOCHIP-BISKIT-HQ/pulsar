@@ -1,0 +1,51 @@
+{
+  "consume_orders": {
+    "consumed": 5,
+    "messages": [
+      {
+        "amount": 33.25,
+        "created_at": "2026-05-02T00:39:04.345992+00:00",
+        "currency": "USD",
+        "customer_id": "customer-04",
+        "message_id": "(147,0,0,0)",
+        "order_id": "ord-00003"
+      },
+      {
+        "amount": 27.75,
+        "created_at": "2026-05-02T00:39:04.312212+00:00",
+        "currency": "USD",
+        "customer_id": "customer-02",
+        "message_id": "(146,0,1,0)",
+        "order_id": "ord-00001"
+      },
+      {
+        "amount": 30.5,
+        "created_at": "2026-05-02T00:39:04.328162+00:00",
+        "currency": "USD",
+        "customer_id": "customer-03",
+        "message_id": "(146,1,1,0)",
+        "order_id": "ord-00002"
+      },
+      {
+        "amount": 36.0,
+        "created_at": "2026-05-02T00:39:04.360136+00:00",
+        "currency": "USD",
+        "customer_id": "customer-05",
+        "message_id": "(147,1,0,0)",
+        "order_id": "ord-00004"
+      },
+      {
+        "amount": 38.75,
+        "created_at": "2026-05-02T00:39:04.375063+00:00",
+        "currency": "USD",
+        "customer_id": "customer-06",
+        "message_id": "(147,2,0,0)",
+        "order_id": "ord-00005"
+      }
+    ],
+    "status": "ok"
+  },
+  "produce_orders": {
+    "raw_output": "2026-05-02 06:09:04.392 ERROR [0x16aecf000] ClientConnection:906 | [127.0.0.1:54269 -> 127.0.0.1:6650] Connection already disconnected\n{\n  \"messages\": [\n    {\n      \"amount\": 27.75,\n      \"customer_id\": \"customer-02\",\n      \"message_id\": \"(146,0,1,0)\",\n      \"order_id\": \"ord-00001\"\n    },\n    {\n      \"amount\": 30.5,\n      \"customer_id\": \"customer-03\",\n      \"message_id\": \"(146,1,1,0)\",\n      \"order_id\": \"ord-00002\"\n    },\n    {\n      \"amount\": 33.25,\n      \"customer_id\": \"customer-04\",\n      \"message_id\": \"(147,0,0,0)\",\n      \"order_id\": \"ord-00003\"\n    },\n    {\n      \"amount\": 36.0,\n      \"customer_id\": \"customer-05\",\n      \"message_id\": \"(147,1,0,0)\",\n      \"order_id\": \"ord-00004\"\n    },\n    {\n      \"amount\": 38.75,\n      \"customer_id\": \"customer-06\",\n      \"message_id\": \"(147,2,0,0)\",\n      \"order_id\": \"ord-00005\"\n    }\n  ],\n  \"produced\": 5,\n  \"status\": \"ok\"\n}"
+  }
+}

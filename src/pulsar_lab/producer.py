@@ -244,7 +244,7 @@ def produce_capstone_messages(
                     event_type="producer.sent",
                     stream=topic,
                     payload={"event_id": payload["event_id"], "message_id": str(msg_id)},
-                    metadata={"partition_key": partition_key},
+                    metadata={"partition_key": partition_key, "latency_ms": latency_ms},
                 )
             if interval_ms > 0:
                 time.sleep(interval_ms / 1000)

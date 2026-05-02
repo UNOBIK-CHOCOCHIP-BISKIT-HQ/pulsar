@@ -1,0 +1,556 @@
+{
+  "events": [
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 1.0,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1",
+        "event_id": "866d4787-d2b7-4dbe-b792-7e2f1a1c1a89"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.849043+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.35,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "866d4787-d2b7-4dbe-b792-7e2f1a1c1a89"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.849130+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 14.243540994357318,
+        "partition_key": "customer-1"
+      },
+      "payload": {
+        "event_id": "866d4787-d2b7-4dbe-b792-7e2f1a1c1a89",
+        "message_id": "(126,2,1,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.863417+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0",
+        "event_id": "1a1db691-147d-4091-a0c0-25bbe958e893"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.869731+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.65,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "1a1db691-147d-4091-a0c0-25bbe958e893"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.869759+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 16.18187499116175,
+        "partition_key": "customer-0"
+      },
+      "payload": {
+        "event_id": "1a1db691-147d-4091-a0c0-25bbe958e893",
+        "message_id": "(125,1,2,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.885979+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.6666666666666666,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1",
+        "event_id": "a001080c-322f-4ac0-bcd6-f72acb040a8b"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.892405+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "approaching SLO budget ({'latency': 0.9, 'backlog': 0.82, 'errors': 0.39999999999999997})",
+        "risk_index": 0.9,
+        "throttle_multiplier": 1.5999999999999999
+      },
+      "payload": {
+        "action": "throttle",
+        "event_id": "a001080c-322f-4ac0-bcd6-f72acb040a8b"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.892474+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 16.318499998305924,
+        "partition_key": "customer-1"
+      },
+      "payload": {
+        "event_id": "a001080c-322f-4ac0-bcd6-f72acb040a8b",
+        "message_id": "(126,3,1,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.917675+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0",
+        "event_id": "f53a0908-e5cb-4352-afc7-431692aa0e2c"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.924139+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "hard SLO breach detected ({'latency': 1.3, 'backlog': 1.4, 'errors': 1.4000000000000001})",
+        "risk_index": 1.4000000000000001,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "reject",
+        "event_id": "f53a0908-e5cb-4352-afc7-431692aa0e2c"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.924211+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.6,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1",
+        "event_id": "dd79edd1-1ce3-45ca-bb9d-1bbde97d9d47"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.924286+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.35,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "dd79edd1-1ce3-45ca-bb9d-1bbde97d9d47"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.924311+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 15.585957997245714,
+        "partition_key": "customer-1"
+      },
+      "payload": {
+        "event_id": "dd79edd1-1ce3-45ca-bb9d-1bbde97d9d47",
+        "message_id": "(126,4,1,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.939998+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0",
+        "event_id": "fc396a2d-84a6-4d21-bed8-da5643d9ab45"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.945274+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.65,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "fc396a2d-84a6-4d21-bed8-da5643d9ab45"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.945318+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 16.293333988869563,
+        "partition_key": "customer-0"
+      },
+      "payload": {
+        "event_id": "fc396a2d-84a6-4d21-bed8-da5643d9ab45",
+        "message_id": "(125,2,2,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.961678+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5714285714285714,
+        "is_hot": false
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1",
+        "event_id": "6e906aeb-b6d3-47b8-83b1-319d8a17547b"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.967655+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "approaching SLO budget ({'latency': 0.9, 'backlog': 0.82, 'errors': 0.39999999999999997})",
+        "risk_index": 0.9,
+        "throttle_multiplier": 1.5999999999999999
+      },
+      "payload": {
+        "action": "throttle",
+        "event_id": "6e906aeb-b6d3-47b8-83b1-319d8a17547b"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.967733+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 15.761291011585854,
+        "partition_key": "customer-1"
+      },
+      "payload": {
+        "event_id": "6e906aeb-b6d3-47b8-83b1-319d8a17547b",
+        "message_id": "(126,5,1,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.992804+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0#hot-1",
+        "event_id": "c3a256c6-cd17-4e20-9181-16b6043f7783"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.999314+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "hard SLO breach detected ({'latency': 1.3, 'backlog': 1.4, 'errors': 1.4000000000000001})",
+        "risk_index": 1.4000000000000001,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "reject",
+        "event_id": "c3a256c6-cd17-4e20-9181-16b6043f7783"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.999375+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5555555555555556,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1#hot-2",
+        "event_id": "2b106ea1-76c6-45d7-892b-7af7d5cca819"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.999440+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.35,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "2b106ea1-76c6-45d7-892b-7af7d5cca819"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:54.999469+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 15.60724999580998,
+        "partition_key": "customer-1#hot-2"
+      },
+      "payload": {
+        "event_id": "2b106ea1-76c6-45d7-892b-7af7d5cca819",
+        "message_id": "(125,3,2,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.015168+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0#hot-4",
+        "event_id": "01650fc1-e58a-45c0-bee9-e40b2cde7f91"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.021828+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.65,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "01650fc1-e58a-45c0-bee9-e40b2cde7f91"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.022013+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 14.464207997662015,
+        "partition_key": "customer-0#hot-4"
+      },
+      "payload": {
+        "event_id": "01650fc1-e58a-45c0-bee9-e40b2cde7f91",
+        "message_id": "(125,4,2,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.036561+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5454545454545454,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1#hot-0",
+        "event_id": "e5b9b943-ffec-4640-b57c-050f89981d91"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.043144+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "approaching SLO budget ({'latency': 0.9, 'backlog': 0.82, 'errors': 0.39999999999999997})",
+        "risk_index": 0.9,
+        "throttle_multiplier": 1.5999999999999999
+      },
+      "payload": {
+        "action": "throttle",
+        "event_id": "e5b9b943-ffec-4640-b57c-050f89981d91"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.043246+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 15.494207997107878,
+        "partition_key": "customer-1#hot-0"
+      },
+      "payload": {
+        "event_id": "e5b9b943-ffec-4640-b57c-050f89981d91",
+        "message_id": "(127,2,3,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.068852+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0#hot-0",
+        "event_id": "6e7e81bb-e1b4-4bf2-ba99-d2f24e06670f"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.075437+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "hard SLO breach detected ({'latency': 1.3, 'backlog': 1.4, 'errors': 1.4000000000000001})",
+        "risk_index": 1.4000000000000001,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "reject",
+        "event_id": "6e7e81bb-e1b4-4bf2-ba99-d2f24e06670f"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.075524+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5384615384615384,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1#hot-2",
+        "event_id": "42791d06-8b4a-46f9-869d-0065a4a8c39e"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.075644+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.35,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "42791d06-8b4a-46f9-869d-0065a4a8c39e"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.075725+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 14.781999998376705,
+        "partition_key": "customer-1#hot-2"
+      },
+      "payload": {
+        "event_id": "42791d06-8b4a-46f9-869d-0065a4a8c39e",
+        "message_id": "(125,5,2,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.090595+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-0",
+        "chosen_key": "customer-0#hot-3",
+        "event_id": "17fae783-b180-46ae-a341-481a0c60b963"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.097173+00:00"
+    },
+    {
+      "event_type": "guardrail.decision",
+      "metadata": {
+        "reason": "healthy headroom",
+        "risk_index": 0.65,
+        "throttle_multiplier": 1.0
+      },
+      "payload": {
+        "action": "allow",
+        "event_id": "17fae783-b180-46ae-a341-481a0c60b963"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.097276+00:00"
+    },
+    {
+      "event_type": "producer.sent",
+      "metadata": {
+        "latency_ms": 14.094666999881156,
+        "partition_key": "customer-0#hot-3"
+      },
+      "payload": {
+        "event_id": "17fae783-b180-46ae-a341-481a0c60b963",
+        "message_id": "(127,3,3,0)"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.111580+00:00"
+    },
+    {
+      "event_type": "key.decision",
+      "metadata": {
+        "hot_ratio": 0.5333333333333333,
+        "is_hot": true
+      },
+      "payload": {
+        "base_key": "customer-1",
+        "chosen_key": "customer-1#hot-0",
+        "event_id": "19949a48-25fe-4af9-9aab-dd04aa913ef3"
+      },
+      "stream": "persistent://acme/retail/orders-0502003852",
+      "timestamp": "2026-05-02T00:38:55.118198+00:00"
+    }
+  ],
+  "record_file": "artifacts/showcase/session-20260502-003852/flight_session.jsonl",
+  "replayed_events": 40,
+  "status": "ok"
+}

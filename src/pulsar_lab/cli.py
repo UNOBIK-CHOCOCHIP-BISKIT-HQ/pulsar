@@ -62,22 +62,8 @@ from .tui.renderers import (
 # ── Version ───────────────────────────────────────────────────────────────
 _VERSION = "0.1.0"
 
-<<<<<<< HEAD
-# ── Config file location ──────────────────────────────────────────────────
-_CONFIG_FILENAME = "configs/settings.json"
-_HOME_CONFIG = Path.home() / ".pulsar-lab" / "settings.json"
-
-
 FC = TypeVar("FC", bound=Callable[..., Any])
 
-
-def _resolve_config_path() -> Path:
-    local = Path(_CONFIG_FILENAME)
-    return local if local.parent.exists() else _HOME_CONFIG
-
-
-=======
->>>>>>> 09db37e (some changes)
 def _load_config_file() -> dict[str, Any]:
     p = resolve_config_path()
     if p.exists():
@@ -203,6 +189,28 @@ def cmd_bootstrap(ctx, admin_url, cluster, tenant, namespace, topic, partitions)
     _render(ctx, "bootstrap", {"status": "ok", "tenant": result.tenant,
                                "namespace": result.namespace, "topic": result.topic,
                                "partitions": result.partitions})
+
+
+# ── clean ─────────────────────────────────────────────────────────────────
+
+@cli.command("clean")
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", required=True)
+@click.option("--namespace", required=True)
+@click.option("--topic", required=True, help="Topic short name, e.g. orders")
+@click.pass_context
+def cmd_clean(ctx, admin_url, cluster, tenant, namespace, topic):
+    """Clear all backlog and subscriptions from a topic."""
+    try:
+        admin = PulsarAdmin(admin_url=admin_url, cluster=cluster)
+        cleared = admin.clear_topic_backlog(tenant=tenant, namespace=namespace, topic=topic)
+    except Exception as exc:
+        render_error(f"clean failed: {exc}")
+        sys.exit(1)
+    _render(ctx, "clean", {"status": "ok", "tenant": tenant,
+                           "namespace": namespace, "topic": topic,
+                           "subscriptions_cleared": cleared})
 
 
 # ── produce ───────────────────────────────────────────────────────────────
@@ -565,6 +573,28 @@ def cmd_consume_multi(ctx, service_url, topics, subscription, consumer_name, con
         sys.exit(1)
 
 
+# ── dlq-inspect ───────────────────────────────────────────────────────────
+
+@cli.command("dlq-inspect")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True, help="Base topic or DLT topic name")
+@click.option("--max-messages", default=10, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+@click.pass_context
+def cmd_dlq_inspect(ctx, service_url, topic, max_messages, timeout_ms):
+    """Safely peek at failed messages in a Dead Letter Topic."""
+    dlt_topic = f"{topic}-DLT" if not topic.endswith("-DLT") else topic
+    try:
+        messages = read_from_message_id(
+            service_url=service_url, topic=dlt_topic,
+            start_message_id="earliest", max_messages=max_messages, timeout_ms=timeout_ms,
+        )
+        _render(ctx, "dlq-inspect", {"status": "ok", "dlt_topic": dlt_topic, "inspected": len(messages), "messages": messages})
+    except Exception as exc:
+        render_error(f"dlq-inspect failed: {exc}")
+        sys.exit(1)
+
+
 # ── read ──────────────────────────────────────────────────────────────────
 
 @_example_option("read")
@@ -712,15 +742,10 @@ def cmd_doctor(ctx):
             _check(f"Package: {pkg}", "fail" if pkg == "pulsar-client" else "warn", "not installed",
                    critical=(pkg == "pulsar-client"))
 
-    # Env vars
-    for var, default in [("PULSAR_SERVICE_URL", DEFAULT_SERVICE_URL),
-                          ("PULSAR_ADMIN_URL", DEFAULT_ADMIN_URL)]:
-        import os
-        val = os.getenv(var)
-        if val:
-            _check(f"Env: {var}", "ok", val, critical=False)
-        else:
-            _check(f"Env: {var}", "warn", f"not set (using default: {default})", critical=False)
+    # Configuration (Env vars + file)
+    settings = load_settings()
+    _check("Config: Service URL", "ok", settings.service_url, critical=False)
+    _check("Config: Admin URL", "ok", settings.admin_url, critical=False)
 
     # Docker running
     try:
@@ -736,7 +761,6 @@ def cmd_doctor(ctx):
         _check("Docker running", "warn", "docker not found", critical=False)
 
     # Broker TCP connectivity
-    settings = load_settings()
     host = settings.service_url.replace("pulsar://", "").replace("pulsar+ssl://", "")
     host_parts = host.split(":")
     broker_host = host_parts[0]

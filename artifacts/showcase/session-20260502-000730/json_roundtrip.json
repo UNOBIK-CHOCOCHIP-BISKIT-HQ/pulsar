@@ -1,0 +1,131 @@
+{
+  "consume": {
+    "consumed": 8,
+    "messages": [
+      {
+        "message_id": "(98,0,1,0)",
+        "partition_key": "customer-1",
+        "payload": {
+          "amount": 188.94,
+          "created_at": "2026-05-02T00:07:31.331782+00:00",
+          "event_id": "01017021-7aff-4b97-b520-3d0f8802d7d0",
+          "event_type": "order.created",
+          "sequence": 1
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(97,0,0,0)",
+        "partition_key": "customer-4",
+        "payload": {
+          "amount": 274.43,
+          "created_at": "2026-05-02T00:07:31.378859+00:00",
+          "event_id": "596c713b-1e09-4647-9c84-1d9af53089ba",
+          "event_type": "order.created",
+          "sequence": 4
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(96,0,2,0)",
+        "partition_key": "customer-0",
+        "payload": {
+          "amount": 208.27,
+          "created_at": "2026-05-02T00:07:31.437844+00:00",
+          "event_id": "767b8215-6454-49e1-8e9a-229e0ea85fbc",
+          "event_type": "order.created",
+          "sequence": 8
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(99,0,3,0)",
+        "partition_key": "customer-2",
+        "payload": {
+          "amount": 330.02,
+          "created_at": "2026-05-02T00:07:31.348555+00:00",
+          "event_id": "d8d23040-7d7f-45fe-a9b7-3697fae80a38",
+          "event_type": "order.created",
+          "sequence": 2
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(98,1,1,0)",
+        "partition_key": "customer-3",
+        "payload": {
+          "amount": 36.19,
+          "created_at": "2026-05-02T00:07:31.364214+00:00",
+          "event_id": "cd5154af-d661-418b-9450-311b7e56eb5b",
+          "event_type": "order.created",
+          "sequence": 3
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(99,1,3,0)",
+        "partition_key": "customer-7",
+        "payload": {
+          "amount": 37.39,
+          "created_at": "2026-05-02T00:07:31.423186+00:00",
+          "event_id": "c98940f7-f098-4822-b8ff-cf72dd9bfb31",
+          "event_type": "order.created",
+          "sequence": 7
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(97,1,0,0)",
+        "partition_key": "customer-5",
+        "payload": {
+          "amount": 230.08,
+          "created_at": "2026-05-02T00:07:31.393030+00:00",
+          "event_id": "7819f1a1-9636-463c-a2e4-961533b5e08a",
+          "event_type": "order.created",
+          "sequence": 5
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      },
+      {
+        "message_id": "(97,2,0,0)",
+        "partition_key": "customer-6",
+        "payload": {
+          "amount": 198.65,
+          "created_at": "2026-05-02T00:07:31.408213+00:00",
+          "event_id": "f217adcf-8c4b-4d3c-9611-10d53898e08e",
+          "event_type": "order.created",
+          "sequence": 6
+        },
+        "properties": {
+          "kind": "json-demo",
+          "source": "pulsar-lab"
+        }
+      }
+    ],
+    "status": "ok"
+  },
+  "produce": {
+    "raw_output": "2026-05-02 05:37:31.455 WARN  [0x16b18f000] ClientConnection:1595 | Received unknown request id from server: 6\n{\n  \"messages\": [\n    {\n      \"message_id\": \"(98,0,1,0)\",\n      \"partition_key\": \"customer-1\",\n      \"payload\": {\n        \"amount\": 188.94,\n        \"created_at\": \"2026-05-02T00:07:31.331782+00:00\",\n        \"event_id\": \"01017021-7aff-4b97-b520-3d0f8802d7d0\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 1\n      }\n    },\n    {\n      \"message_id\": \"(99,0,3,0)\",\n      \"partition_key\": \"customer-2\",\n      \"payload\": {\n        \"amount\": 330.02,\n        \"created_at\": \"2026-05-02T00:07:31.348555+00:00\",\n        \"event_id\": \"d8d23040-7d7f-45fe-a9b7-3697fae80a38\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 2\n      }\n    },\n    {\n      \"message_id\": \"(98,1,1,0)\",\n      \"partition_key\": \"customer-3\",\n      \"payload\": {\n        \"amount\": 36.19,\n        \"created_at\": \"2026-05-02T00:07:31.364214+00:00\",\n        \"event_id\": \"cd5154af-d661-418b-9450-311b7e56eb5b\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 3\n      }\n    },\n    {\n      \"message_id\": \"(97,0,0,0)\",\n      \"partition_key\": \"customer-4\",\n      \"payload\": {\n        \"amount\": 274.43,\n        \"created_at\": \"2026-05-02T00:07:31.378859+00:00\",\n        \"event_id\": \"596c713b-1e09-4647-9c84-1d9af53089ba\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 4\n      }\n    },\n    {\n      \"message_id\": \"(97,1,0,0)\",\n      \"partition_key\": \"customer-5\",\n      \"payload\": {\n        \"amount\": 230.08,\n        \"created_at\": \"2026-05-02T00:07:31.393030+00:00\",\n        \"event_id\": \"7819f1a1-9636-463c-a2e4-961533b5e08a\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 5\n      }\n    },\n    {\n      \"message_id\": \"(97,2,0,0)\",\n      \"partition_key\": \"customer-6\",\n      \"payload\": {\n        \"amount\": 198.65,\n        \"created_at\": \"2026-05-02T00:07:31.408213+00:00\",\n        \"event_id\": \"f217adcf-8c4b-4d3c-9611-10d53898e08e\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 6\n      }\n    },\n    {\n      \"message_id\": \"(99,1,3,0)\",\n      \"partition_key\": \"customer-7\",\n      \"payload\": {\n        \"amount\": 37.39,\n        \"created_at\": \"2026-05-02T00:07:31.423186+00:00\",\n        \"event_id\": \"c98940f7-f098-4822-b8ff-cf72dd9bfb31\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 7\n      }\n    },\n    {\n      \"message_id\": \"(96,0,2,0)\",\n      \"partition_key\": \"customer-0\",\n      \"payload\": {\n        \"amount\": 208.27,\n        \"created_at\": \"2026-05-02T00:07:31.437844+00:00\",\n        \"event_id\": \"767b8215-6454-49e1-8e9a-229e0ea85fbc\",\n        \"event_type\": \"order.created\",\n        \"sequence\": 8\n      }\n    }\n  ],\n  \"produced\": 8,\n  \"status\": \"ok\"\n}"
+  }
+}

@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from pulsar_lab.capstone.slo_guardrail import (
     PIDGuardrailController,
     SLOGuardrailController,
@@ -52,3 +54,13 @@ def test_snapshot_store_from_path(tmp_path):
     store = SnapshotStore.from_path(str(p))
     assert len(store) == 1
     assert list(store)[0].p99_latency_ms == 50.0
+
+
+def test_targets_validation():
+    for kwargs in [
+        {"max_p99_latency_ms": 0.0, "max_backlog": 1000, "max_error_rate": 0.05},
+        {"max_p99_latency_ms": 200.0, "max_backlog": 0, "max_error_rate": 0.05},
+        {"max_p99_latency_ms": 200.0, "max_backlog": 1000, "max_error_rate": 0.0},
+    ]:
+        with pytest.raises(ValueError):
+            SLOTargets(**kwargs)
