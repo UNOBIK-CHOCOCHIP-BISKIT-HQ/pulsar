@@ -1,0 +1,23 @@
+{
+  "errors": [],
+  "expected_per_consumer": 6,
+  "ok": true,
+  "produced": 6,
+  "results": [
+    {
+      "consumed": 6,
+      "subscription": "showcase-fanout-0504212413-3e06ca3f-1"
+    },
+    {
+      "consumed": 6,
+      "subscription": "showcase-fanout-0504212413-3e06ca3f-2"
+    },
+    {
+      "consumed": 6,
+      "subscription": "showcase-fanout-0504212413-3e06ca3f-3"
+    }
+  ],
+  "run_id": "3e06ca3f",
+  "status": "ok",
+  "topic": "persistent://acme/retail/orders-0504212413"
+}

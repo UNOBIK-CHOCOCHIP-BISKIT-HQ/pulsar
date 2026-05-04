@@ -1,0 +1,18 @@
+{"event_type": "session.started", "payload": {"session_dir": "artifacts/showcase/session-20260504-212413"}, "timestamp": "2026-05-04T21:24:13.335577+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "preflight"}, "timestamp": "2026-05-04T21:24:13.336718+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"admin_url": "http://localhost:8080", "module_checks": "ok", "python": "3.11.5", "required_files": ["/Users/harpreetsingh/Desktop/pulsar/configs/slo_snapshots.json", "/Users/harpreetsingh/Desktop/pulsar/configs/downstream_registry.json", "/Users/harpreetsingh/Desktop/pulsar/schemas/order_event_v1.json", "/Users/harpreetsingh/Desktop/pulsar/schemas/order_event_v2.json"], "service_url": "pulsar://localhost:6650"}, "stage": "preflight"}, "timestamp": "2026-05-04T21:24:13.930316+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "bootstrap"}, "timestamp": "2026-05-04T21:24:13.934381+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"namespace": "retail", "partitions": 4, "status": "ok", "tenant": "acme", "topic": "persistent://acme/retail/orders-0504212413"}, "stage": "bootstrap"}, "timestamp": "2026-05-04T21:24:14.436351+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "json_roundtrip"}, "timestamp": "2026-05-04T21:24:14.436663+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"consumed": 8, "produced": 8, "topic": "persistent://acme/retail/orders-0504212413"}, "stage": "json_roundtrip"}, "timestamp": "2026-05-04T21:24:15.297294+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "typed_schema_path"}, "timestamp": "2026-05-04T21:24:15.297404+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"consumed": 5, "produced": 5, "topic": "persistent://acme/retail/orders-0504212413-typed"}, "stage": "typed_schema_path"}, "timestamp": "2026-05-04T21:24:16.081851+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "verify_ordering"}, "timestamp": "2026-05-04T21:24:16.081972+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"consumed": 12, "ok": true, "partitions_seen": [0, 1, 2, 3], "violations": 0}, "stage": "verify_ordering"}, "timestamp": "2026-05-04T21:24:16.766721+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "fan_out"}, "timestamp": "2026-05-04T21:24:16.766856+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"consumers": 3, "ok": true, "produced": 6}, "stage": "fan_out"}, "timestamp": "2026-05-04T21:24:17.101490+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "load_balance"}, "timestamp": "2026-05-04T21:24:17.101636+00:00"}
+{"event_type": "stage.success", "payload": {"details": {"consumer_breakdown": [{"consumed": 6, "consumer": "1"}, {"consumed": 6, "consumer": "2"}, {"consumed": 6, "consumer": "3"}], "ok": true, "produced": 18, "unique_consumed_total": 18}, "stage": "load_balance"}, "timestamp": "2026-05-04T21:24:20.672948+00:00"}
+{"event_type": "stage.started", "payload": {"stage": "durable_subscription"}, "timestamp": "2026-05-04T21:24:20.673203+00:00"}
+{"event_type": "stage.failed", "payload": {"error": "durable subscription demo failed \u2014 cursor did not resume correctly", "stage": "durable_subscription"}, "timestamp": "2026-05-04T21:24:21.302842+00:00"}
+{"event_type": "session.failed", "payload": {"error": "durable subscription demo failed \u2014 cursor did not resume correctly"}, "timestamp": "2026-05-04T21:24:21.302974+00:00"}

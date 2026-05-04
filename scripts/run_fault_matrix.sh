@@ -26,7 +26,7 @@ run_case() {
   fi
 }
 
-run_case "broker_crash" "docker_restart" "docker restart pulsar-standalone"
+run_case "broker_crash" "cli_fault_tolerance_demo" "PYTHONPATH=src python -m pulsar_lab.cli fault-tolerance-demo --tenant acme --namespace retail"
 run_case "broker_pause" "docker_pause_5s" "docker pause pulsar-standalone && sleep 5 && docker unpause pulsar-standalone"
 run_case "stuck_consumer" "timeout_consumer" "PYTHONPATH=src python -m pulsar_lab.cli consume --topic persistent://acme/retail/orders --subscription fault-matrix-sub --max-messages 1 --timeout-ms 200"
 run_case "schema_break" "scanner_guard" "PYTHONPATH=src python -m pulsar_lab.cli schema-risk-scan --old-schema schemas/order_event_v1.json --new-schema schemas/order_event_v2.json --registry configs/downstream_registry.json"

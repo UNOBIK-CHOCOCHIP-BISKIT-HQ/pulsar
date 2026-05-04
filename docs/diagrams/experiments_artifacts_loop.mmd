@@ -1,0 +1,7 @@
+flowchart LR
+  Run[run_experiments.py] --> Profiles[profiles.json]
+  Run --> Workload[produce/consume scenarios]
+  Workload --> Pulsar[(Pulsar)]
+  Pulsar --> Metrics[latency/throughput samples]
+  Metrics --> Summaries[CSV + Markdown + SVG]
+  Summaries --> Artifacts[(artifacts/)]

@@ -42,3 +42,61 @@ def test_bootstrap():
     result = admin.bootstrap("acme", "retail", "orders", 4)
     assert isinstance(result, BootstrapResult)
     assert result.topic == "persistent://acme/retail/orders"
+
+
+@resp_lib.activate
+def test_set_namespace_retention_primary_endpoint():
+    resp_lib.add(
+        resp_lib.POST,
+        "http://localhost:8080/admin/v2/namespaces/acme/retail/retention",
+        status=204,
+    )
+    admin = PulsarAdmin(admin_url="http://localhost:8080")
+    admin.set_namespace_retention("acme", "retail", time_minutes=60, size_mb=512)
+
+
+@resp_lib.activate
+def test_set_namespace_retention_fallback_endpoint():
+    resp_lib.add(
+        resp_lib.POST,
+        "http://localhost:8080/admin/v2/namespaces/acme/retail/retention",
+        status=404,
+        body="not found",
+    )
+    resp_lib.add(
+        resp_lib.POST,
+        "http://localhost:8080/admin/v2/namespaces/acme/retail/retention/setRetention",
+        status=204,
+    )
+    admin = PulsarAdmin(admin_url="http://localhost:8080")
+    admin.set_namespace_retention("acme", "retail", time_minutes=10, size_mb=100)
+
+
+@resp_lib.activate
+def test_get_namespace_retention_parses_payload():
+    resp_lib.add(
+        resp_lib.GET,
+        "http://localhost:8080/admin/v2/namespaces/acme/retail/retention",
+        status=200,
+        json={"retentionTimeInMinutes": 10, "retentionSizeInMB": 100},
+    )
+    admin = PulsarAdmin(admin_url="http://localhost:8080")
+    assert admin.get_namespace_retention("acme", "retail") == {"retentionTimeInMinutes": 10, "retentionSizeInMB": 100}
+
+
+@resp_lib.activate
+def test_get_namespace_retention_fallback_endpoint():
+    resp_lib.add(
+        resp_lib.GET,
+        "http://localhost:8080/admin/v2/namespaces/acme/retail/retention",
+        status=404,
+        body="not found",
+    )
+    resp_lib.add(
+        resp_lib.GET,
+        "http://localhost:8080/admin/v2/namespaces/acme/retail/retention/getRetention",
+        status=200,
+        json={"retentionTimeInMinutes": -1, "retentionSizeInMB": -1},
+    )
+    admin = PulsarAdmin(admin_url="http://localhost:8080")
+    assert admin.get_namespace_retention("acme", "retail") == {"retentionTimeInMinutes": -1, "retentionSizeInMB": -1}

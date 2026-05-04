@@ -1,0 +1,6 @@
+flowchart TD
+  Browser[Web UI] -->|HTTP| Showcase[Showcase Server]
+  Showcase -->|runs| CLI[pulsar-lab commands]
+  CLI --> Pulsar[(Pulsar)]
+  CLI --> Artifacts[(artifacts/ session files)]
+  Browser -->|view| Artifacts

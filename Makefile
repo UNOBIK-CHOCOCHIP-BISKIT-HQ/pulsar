@@ -7,7 +7,7 @@ RESET  := \033[0m
 
 .PHONY: help up down install init doctor bootstrap produce consume demo demo-auto \
         showcase compile capstone-experiments reproduce-paper fault-matrix incident-replay \
-        schema-gate watch test lint typecheck docs clean
+        schema-gate watch persistence-demo test lint typecheck docs clean
 
 help:
 	@printf "$(BOLD)Pulsar Lab — available targets$(RESET)\n\n"
@@ -28,6 +28,7 @@ help:
 	@printf "  $(GREEN)make reproduce-paper$(RESET)       Reproduce report artifacts\n"
 	@printf "  $(GREEN)make fault-matrix$(RESET)          Execute scripted fault matrix\n"
 	@printf "  $(GREEN)make incident-replay$(RESET)       Run flight recorder + replay demo\n"
+	@printf "  $(GREEN)make persistence-demo$(RESET)      Produce, restart broker, verify consume\n"
 	@printf "  $(GREEN)make schema-gate$(RESET)           Run schema risk gate\n"
 	@printf "  $(YELLOW)make watch$(RESET)                 Live hot-key dashboard (needs session.jsonl)\n"
 	@printf "\n$(CYAN)$(BOLD)Dev Tools$(RESET)\n"
@@ -39,10 +40,10 @@ help:
 	@printf "  $(GREEN)make clean$(RESET)             Remove local caches/artifacts (safe)\n"
 
 up:
-	docker compose up -d
+	docker-compose up -d
 
 down:
-	docker compose down -v
+	docker-compose down -v
 
 install:
 	python -m pip install -e .
@@ -82,6 +83,9 @@ fault-matrix:
 
 incident-replay:
 	bash scripts/incident_replay_demo.sh
+
+persistence-demo:
+	bash scripts/persistence_demo.sh
 
 schema-gate:
 	PYTHONPATH=src python scripts/ci_schema_gate.py \

@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant Dev as Developer
+  participant Gate as Schema Risk Gate
+  participant Scan as Schema Risk Scanner
+  participant Reg as Downstream Registry
+
+  Dev->>Gate: propose schema v2
+  Gate->>Scan: diff v1 vs v2
+  Scan->>Reg: load consumers/criticality metadata
+  Reg-->>Scan: registry snapshot
+  Scan-->>Gate: risk score + blast radius table
+  alt risk <= threshold
+    Gate-->>Dev: PASS (safe to deploy)
+  else risk > threshold
+    Gate-->>Dev: FAIL (block / require review)
+  end

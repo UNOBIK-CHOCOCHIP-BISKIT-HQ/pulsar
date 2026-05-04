@@ -52,6 +52,26 @@ class PulsarAdmin:
             )
         return response
 
+    def _request_with_fallback_paths(
+        self,
+        method: str,
+        paths: Iterable[str],
+        *,
+        ok_codes: Iterable[int],
+        json_body: object | None = None,
+    ) -> requests.Response:
+        last_exc: PulsarAdminError | None = None
+        for path in paths:
+            try:
+                return self._request(method, path, ok_codes=ok_codes, json_body=json_body)
+            except PulsarAdminError as exc:
+                last_exc = exc
+                # Some Pulsar versions expose different retention endpoints. Only fall back on 404.
+                if " failed with 404" not in str(exc):
+                    raise
+        assert last_exc is not None
+        raise last_exc
+
     def healthcheck(self) -> bool:
         response = self._request("GET", "/admin/v2/clusters", ok_codes=(200,))
         return response.ok
@@ -119,3 +139,37 @@ class PulsarAdmin:
             )
             cleared += 1
         return cleared
+
+    def set_namespace_retention(self, tenant: str, namespace: str, *, time_minutes: int, size_mb: int) -> None:
+        payload = {"retentionTimeInMinutes": time_minutes, "retentionSizeInMB": size_mb}
+        self._request_with_fallback_paths(
+            "POST",
+            (
+                f"/admin/v2/namespaces/{tenant}/{namespace}/retention",
+                f"/admin/v2/namespaces/{tenant}/{namespace}/retention/setRetention",
+            ),
+            ok_codes=(204, 200),
+            json_body=payload,
+        )
+
+    def get_namespace_retention(self, tenant: str, namespace: str) -> dict[str, int] | None:
+        try:
+            response = self._request_with_fallback_paths(
+                "GET",
+                (
+                    f"/admin/v2/namespaces/{tenant}/{namespace}/retention",
+                    f"/admin/v2/namespaces/{tenant}/{namespace}/retention/getRetention",
+                ),
+                ok_codes=(200,),
+            )
+        except PulsarAdminError as exc:
+            if " failed with 404" in str(exc):
+                return None
+            raise
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise PulsarAdminError(f"GET retention returned non-object payload: {payload!r}")
+        # Typical keys: retentionTimeInMinutes, retentionSizeInMB
+        time_minutes = int(payload.get("retentionTimeInMinutes", -1))
+        size_mb = int(payload.get("retentionSizeInMB", -1))
+        return {"retentionTimeInMinutes": time_minutes, "retentionSizeInMB": size_mb}

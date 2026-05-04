@@ -1,5 +1,46 @@
 # Architecture and Code Map
 
+## High-Level System Architecture
+
+```mermaid
+graph TD
+    subgraph Client Layer
+        CLI[Python CLI pulsar-lab]
+        WEB[Web UI Showcase]
+    end
+
+    subgraph Control Plane
+        ADMIN[Admin API / bootstrap]
+        SLO[SLO Guardrail Controller]
+        SCHEMA[Schema Risk Scanner]
+    end
+
+    subgraph Data Plane
+        PROD[Message Producers]
+        ADAPT[Adaptive Key Partitioner]
+        REC[Flight Recorder]
+        CONS[Message Consumers]
+    end
+
+    subgraph Broker
+        PULSAR[(Apache Pulsar)]
+        DLT[(Dead Letter Topic)]
+    end
+
+    CLI --> ADMIN
+    CLI --> PROD
+    CLI --> CONS
+    WEB --> CLI
+
+    ADMIN --> PULSAR
+    PROD --> ADAPT
+    ADAPT --> SLO
+    SLO --> REC
+    SLO --> PULSAR
+    CONS --> PULSAR
+    CONS -. Poison Pills .-> DLT
+```
+
 ## Runtime components
 
 - Pulsar broker in standalone mode (`docker-compose.yml`)
@@ -15,6 +56,29 @@
 - SLO guardrail controller (`src/pulsar_lab/capstone/slo_guardrail.py`)
 
 ## Data flow
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant CLI
+    participant Admin
+    participant Broker
+    participant Consumer
+    
+    User->>CLI: `bootstrap`
+    CLI->>Admin: Create tenant/namespace/topic
+    Admin->>Broker: REST API call
+    Broker-->>CLI: Success
+    
+    User->>CLI: `consume`
+    CLI->>Consumer: Start listening
+    Consumer->>Broker: Subscribe
+    
+    User->>CLI: `produce`
+    CLI->>Broker: Send messages
+    Broker->>Consumer: Push messages
+    Consumer-->>Broker: ACK
+```
 
 1. `bootstrap` command calls Pulsar Admin REST APIs to ensure tenant/namespace/topic exist.
 2. `produce` sends JSON payload bytes with partition keys and properties.

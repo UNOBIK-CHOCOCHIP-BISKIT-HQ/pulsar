@@ -1,0 +1,8 @@
+flowchart LR
+  App[Producer: OrderEvent] -->|JsonSchema| Broker[(Pulsar Broker)]
+  Broker -->|deliver| Cons[Consumer]
+  Cons -->|ack ok| Broker
+  Cons -->|nack/timeout| Retry[Retry / redelivery]
+  Retry --> Cons
+  Retry -->|max retries| DLT[(Dead Letter Topic)]
+  DLT --> DLTC[DLT Consumer]

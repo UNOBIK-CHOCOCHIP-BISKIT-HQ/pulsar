@@ -2,7 +2,7 @@
 
 | Scenario | Injection | Expected Behavior | Validation Method |
 |---|---|---|---|
-| Broker crash | `docker restart pulsar-standalone` | short disruption, recovery without uncontrolled backlog growth | replay + lag checks |
+| Broker crash | `docker restart pulsar-standalone` | short disruption, recovery without message loss | `pulsar-lab fault-tolerance-demo` or `make persistence-demo` |
 | Broker pause | `docker pause` for 5s | guardrail moves from allow to throttle/reject under pressure | `slo-guardrail-eval` |
 | Stuck consumer | low timeout/processing stall | backlog increases, alerts and guardrail trigger | benchmark + consume timeout path |
 | Schema break | v1 -> incompatible v2 | scanner reports high/critical risk | `schema-risk-scan` output |

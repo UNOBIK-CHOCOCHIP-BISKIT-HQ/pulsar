@@ -18,24 +18,35 @@ Options:
   --help                          Show this message and exit.
 
 Commands:
-  bootstrap           Create tenant/namespace/partitioned topic.
-  capstone-produce    Produce with adaptive partitioning + SLO guardrail +...
-  completion          Generate shell completion script.
-  config              Manage pulsar-lab configuration.
-  consume             Consume JSON messages.
-  consume-dlt         Consume with Dead Letter Topic support.
-  consume-multi       Consume from multiple topics.
-  consume-orders      Consume typed OrderEvent messages.
-  doctor              Run environment diagnostics.
-  flight-replay       Replay timeline from flight recorder.
-  hot-key-watch       Live hot-key dashboard from flight recorder file.
-  init                Interactive setup wizard — write configs/settings.json.
-  produce             Produce JSON messages.
-  produce-orders      Produce typed OrderEvent messages.
-  read                Read messages using the Reader API.
-  schema-risk-scan    Predict schema blast radius.
-  slo-guardrail-eval  Evaluate SLO guardrail decisions.
-  status              Check broker health, clusters, and tenants.
+  bootstrap                  Create tenant/namespace/partitioned topic.
+  capstone-produce           Produce with adaptive partitioning + SLO...
+  clean                      Clear all backlog and subscriptions from a topic.
+  completion                 Generate shell completion script.
+  config                     Manage pulsar-lab configuration.
+  consume                    Consume JSON messages.
+  consume-dlt                Consume with Dead Letter Topic support.
+  consume-multi              Consume from multiple topics.
+  consume-orders             Consume typed OrderEvent messages.
+  dlq-inspect                Safely peek at failed messages in a Dead...
+  doctor                     Run environment diagnostics.
+  durable-subscription-demo  Demonstrate durable subscription resume across...
+  fan-out-demo               Demonstrate pub-sub fan-out by running...
+  fault-tolerance-demo       Validate durable subscription resume across a...
+  flight-replay              Replay timeline from flight recorder.
+  hot-key-watch              Live hot-key dashboard from flight recorder file.
+  init                       Interactive setup wizard — write...
+  load-balance-demo          Demonstrate load distribution across competing...
+  persistence-demo           Produce → restart broker → consume; validates...
+  produce                    Produce JSON messages.
+  produce-orders             Produce typed OrderEvent messages.
+  read                       Read messages using the Reader API.
+  retention-get              Get retention policy for a namespace.
+  retention-set              Set retention policy for a namespace.
+  schema-risk-scan           Predict schema blast radius.
+  showcase                   Launch lightweight web UI for the full...
+  slo-guardrail-eval         Evaluate SLO guardrail decisions.
+  status                     Check broker health, clusters, and tenants.
+  verify-ordering            Verify monotonic ordering per partition using...
 ```
 
 ## `bootstrap`
@@ -54,6 +65,56 @@ Options:
   --partitions INTEGER
   --example             Print a usage example and exit
   --help                Show this message and exit.
+```
+
+## `clean`
+
+```
+Usage: pulsar-lab clean [OPTIONS]
+
+  Clear all backlog and subscriptions from a topic.
+
+Options:
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT     [required]
+  --namespace TEXT  [required]
+  --topic TEXT      Topic short name, e.g. orders  [required]
+  --help            Show this message and exit.
+```
+
+## `retention-get`
+
+```
+Usage: pulsar-lab retention-get [OPTIONS]
+
+  Get retention policy for a namespace.
+
+Options:
+  --admin-url TEXT
+  --tenant TEXT     [required]
+  --namespace TEXT  [required]
+  --example         Print a usage example and exit
+  --help            Show this message and exit.
+```
+
+## `retention-set`
+
+```
+Usage: pulsar-lab retention-set [OPTIONS]
+
+  Set retention policy for a namespace.
+
+Options:
+  --admin-url TEXT
+  --tenant TEXT           [required]
+  --namespace TEXT        [required]
+  --time-minutes INTEGER  Retention time in minutes (-1 means unlimited, 0
+                          disables)  [required]
+  --size-mb INTEGER       Retention size in MB (-1 means unlimited, 0 disables)
+                          [required]
+  --example               Print a usage example and exit
+  --help                  Show this message and exit.
 ```
 
 ## `produce`
@@ -255,6 +316,21 @@ Options:
   --help                          Show this message and exit.
 ```
 
+## `dlq-inspect`
+
+```
+Usage: pulsar-lab dlq-inspect [OPTIONS]
+
+  Safely peek at failed messages in a Dead Letter Topic.
+
+Options:
+  --service-url TEXT
+  --topic TEXT            Base topic or DLT topic name  [required]
+  --max-messages INTEGER
+  --timeout-ms INTEGER
+  --help                  Show this message and exit.
+```
+
 ## `read`
 
 ```
@@ -271,6 +347,135 @@ Options:
   --timeout-ms INTEGER
   --example                Print a usage example and exit
   --help                   Show this message and exit.
+```
+
+## `verify-ordering`
+
+```
+Usage: pulsar-lab verify-ordering [OPTIONS]
+
+  Verify monotonic ordering per partition using a sequence field in the JSON
+  payload.
+
+Options:
+  --service-url TEXT
+  --topic TEXT                    [required]
+  --subscription TEXT             [required]
+  --consumer-name TEXT
+  --consumer-type [exclusive|shared|failover|key_shared]
+  --initial-position [latest|earliest]
+  --max-messages INTEGER
+  --timeout-ms INTEGER
+  --sequence-field TEXT           JSON field used to check ordering
+  --example                       Print a usage example and exit
+  --help                          Show this message and exit.
+```
+
+## `fan-out-demo`
+
+```
+Usage: pulsar-lab fan-out-demo [OPTIONS]
+
+  Demonstrate pub-sub fan-out by running multiple consumers with unique
+  subscriptions.
+
+Options:
+  --service-url TEXT
+  --topic TEXT                [required]
+  --consumers INTEGER
+  --messages INTEGER
+  --timeout-ms INTEGER
+  --subscription-prefix TEXT
+  --example                   Print a usage example and exit
+  --help                      Show this message and exit.
+```
+
+## `durable-subscription-demo`
+
+```
+Usage: pulsar-lab durable-subscription-demo [OPTIONS]
+
+  Demonstrate durable subscription resume across consumer restarts.
+
+Options:
+  --service-url TEXT
+  --topic TEXT             [required]
+  --subscription TEXT      If omitted, a unique subscription is generated
+  --first-batch INTEGER
+  --first-consume INTEGER
+  --second-batch INTEGER
+  --timeout-ms INTEGER
+  --example                Print a usage example and exit
+  --help                   Show this message and exit.
+```
+
+## `load-balance-demo`
+
+```
+Usage: pulsar-lab load-balance-demo [OPTIONS]
+
+  Demonstrate load distribution across competing consumers (shared
+  subscription).
+
+Options:
+  --service-url TEXT
+  --topic TEXT                  [required]
+  --consumers INTEGER
+  --messages INTEGER
+  --timeout-ms INTEGER
+  --overall-timeout-ms INTEGER
+  --subscription-prefix TEXT
+  --example                     Print a usage example and exit
+  --help                        Show this message and exit.
+```
+
+## `persistence-demo`
+
+```
+Usage: pulsar-lab persistence-demo [OPTIONS]
+
+  Produce → restart broker → consume; validates message persistence across
+  restart.
+
+Options:
+  --service-url TEXT
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT                   [default: acme]
+  --namespace TEXT                [default: retail]
+  --count INTEGER
+  --timeout-ms INTEGER
+  --container TEXT                [default: pulsar-standalone]
+  --topic-prefix TEXT             [default: persistence-demo]
+  --health-timeout-seconds FLOAT
+  --restart-sleep-seconds FLOAT
+  --example                       Print a usage example and exit
+  --help                          Show this message and exit.
+```
+
+## `fault-tolerance-demo`
+
+```
+Usage: pulsar-lab fault-tolerance-demo [OPTIONS]
+
+  Validate durable subscription resume across a broker restart.
+
+Options:
+  --service-url TEXT
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT                   [default: acme]
+  --namespace TEXT                [default: retail]
+  --first-batch INTEGER
+  --first-consume INTEGER
+  --second-batch INTEGER
+  --timeout-ms INTEGER
+  --container TEXT                [default: pulsar-standalone]
+  --topic-prefix TEXT             [default: fault-tolerance-demo]
+  --health-timeout-seconds FLOAT
+  --restart-sleep-seconds FLOAT
+  --example                       Print a usage example and exit
+  --help                          Show this message and exit.
 ```
 
 ## `hot-key-watch`
@@ -315,6 +520,27 @@ Usage: pulsar-lab doctor [OPTIONS]
 Options:
   --example  Print a usage example and exit
   --help     Show this message and exit.
+```
+
+## `showcase`
+
+```
+Usage: pulsar-lab showcase [OPTIONS]
+
+  Launch lightweight web UI for the full capstone showcase flow.
+
+Options:
+  --host TEXT                     [default: 127.0.0.1]
+  --port INTEGER                  [default: 8765]
+  --tenant TEXT                   [default: acme]
+  --namespace TEXT                [default: retail]
+  --topic TEXT                    [default: orders]
+  --session-root TEXT             [default: artifacts/showcase]
+  --open-browser / --no-open-browser
+                                  [default: no-open-browser]
+  --dry-run                       Print resolved showcase config and exit
+  --example                       Print a usage example and exit
+  --help                          Show this message and exit.
 ```
 
 ## `init`

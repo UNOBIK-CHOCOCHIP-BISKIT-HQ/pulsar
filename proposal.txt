@@ -1,0 +1,74 @@
+Project Proposal: Distributed Pub-Sub System (Pulsar-Inspired)
+Team 25 — hersheys_unibic_chocochip_cookie_syrup
+Harpreet Singh (2022101048) · Prakhar Jain (2022115006)
+March 23, 2026
+1. Problem Statement
+In modern distributed architectures, services must communicate asynchronously to maintain
+decoupling and scalability. Traditional messaging systems often struggle to independently scale
+their storage and processing layers, leading to bottlenecks under high load. This project aims to
+develop a distributed publish-subscribe (pub-sub) messaging system inspired by Apache Pulsar,
+enabling reliable asynchronous message streaming between producers and consumers.
+The proposed system addresses the challenge of reliable message delivery by implementing a
+multi-tier architecture that separates the serving layer (brokers) from the storage layer. Key
+problems to be solved include maintaining message ordering guarantees, ensuring persistence to
+prevent data loss across failures, supporting multiple simultaneous consumers (fan-out), and
+providing fault tolerance so the system remains available even when individual nodes fail.
+2. System Architecture
+The system follows a decoupled, multi-tier design emulating the core strengths of Apache Pulsar.
+The three principal components are:
+• Brokers: Stateless nodes responsible for receiving producer publish requests, managing
+topic-based message routing, and dispatching events to active subscribers. Brokers do not
+own the data, making them independently scalable.
+• Storage Layer: A dedicated log-based persistence layer that records all published
+messages to disk. This ensures durability, supports configurable message retention
+policies, and enables consumers to replay messages from any point in the log.
+• Coordinator / Metadata Store: A lightweight in-process metadata manager that tracks
+topic-to-broker assignments, maintains consumer subscription state, monitors node
+liveness via heartbeats, and drives load-balancing decisions.
+3. Framework and Programming Language
+• Language — Python: Python is selected for its comprehensive standard library, rapid
+prototyping capabilities, and strong support for networking and concurrency. The entire
+system will be built from scratch without reliance on any high-level messaging
+frameworks or middleware.
+• Networking — Raw TCP Sockets: Python's built-in socket library will be used to
+implement a custom TCP-based binary protocol for all inter-node communication
+(producer ↔ broker, broker ↔ consumer, broker ↔ broker). No external networking
+libraries will be used.
+• Concurrency — threading / asyncio: Python's threading or asyncio modules will handle
+multiple concurrent producer and consumer connections at each broker. Worker threads
+manage I/O, message dispatch, and persistence independently.
+• Persistence — Custom Append-Only Log Files: Messages will be appended to
+structured, segment-based log files on disk using Python's built-in file I/O. Each topicpartition maintains its own log, supporting offset-based reads, retention enforcement, and
+crash recovery.
+4. Deliverables
+The following features are committed for the final evaluation:
+1. Topic-Based Messaging: Producers publish events to named, distributed topics; multiple
+subscribers receive messages in real-time.
+2. Message Persistence: All published messages are written to a durable append-only log
+on disk before acknowledgement is sent to the producer. The system recovers cleanly
+after a restart without message loss.
+3. Fan-Out Pattern: Multiple concurrent consumers subscribe to the same topic and each
+independently receive every published message.
+4. Ordering Guarantees: Messages within a topic partition are delivered to consumers in
+the exact sequence they were published. Sequence numbers are assigned at the broker and
+verified at the consumer.
+5. Fault Tolerance: The system maintains availability and message integrity during broker
+failures. A surviving broker takes over topic ownership; consumers reconnect and resume
+from their last acknowledged offset without data loss.
+6. Load Balancing: Topic-partitions are distributed across the broker cluster by the
+coordinator to prevent hot spots, with rebalancing demonstrated when brokers join or
+leave.
+7. Durable Subscriptions: Consumer offsets are persisted so that subscribers can
+disconnect and later resume from where they left off, ensuring no messages are skipped
+during temporary outages.
+8. Message Retention Policies: Configurable time-based or size-based retention will be
+implemented on the storage layer, with background log compaction and deletion to free
+disk space for expired segments.
+5. Scope and Constraints
+The system will be implemented entirely from scratch in Python using only the standard library
+(socket, threading / asyncio, os, struct, json). No external messaging libraries, frameworks, or
+middleware will be used. The implementation will be tested on a single machine using multiple
+processes to simulate a distributed environment, with additional testing on a local network across
+multiple machines if infrastructure permits. Benchmarking scripts will be included to measure
+throughput and latency under varying load conditions.
+Team 25 · Distributed Systems S26

@@ -113,6 +113,14 @@ pulsar-lab --output pretty consume ...          # force rich output
 | `consume-dlt` | Consume with Dead Letter Topic |
 | `consume-multi` | Consume from multiple topics |
 | `read` | Reader API (no subscription) |
+| `verify-ordering` | Verify monotonic ordering per partition (sequence field) |
+| `fan-out-demo` | Fan-out pub-sub demo (unique subscriptions) |
+| `durable-subscription-demo` | Durable subscription resume demo |
+| `load-balance-demo` | Competing-consumer load distribution demo (shared subscription) |
+| `persistence-demo` | Produce → restart broker → consume (persistence check) |
+| `fault-tolerance-demo` | Durable subscription resume across broker restart |
+| `retention-get` | Get namespace retention policy |
+| `retention-set` | Set namespace retention policy |
 | `capstone-produce` | Adaptive partitioner + SLO guardrail + flight recording |
 | `flight-replay` | Replay flight recorder JSONL (`--interactive` for step mode) |
 | `schema-risk-scan` | Schema blast radius analysis |
@@ -191,6 +199,7 @@ See [`docs/cli-reference.md`](docs/cli-reference.md) for the full auto-generated
 
 See the [`docs/`](docs) directory for:
 
+- **[Project Journey: Naive to Complex](docs/PROJECT_JOURNEY.md)** — The story of how this project evolved
 - Getting started guide
 - CLI demos and transcripts
 - Architecture/flow explanation

@@ -1,0 +1,12 @@
+flowchart LR
+  P[capstone-produce] --> AKP[Adaptive Key Partitioner]
+  AKP --> SLO[SLO Guardrail]
+  SLO -->|allow| Broker[(Pulsar Broker)]
+  SLO -->|throttle| P
+  SLO -->|reject| Reject[Reject counter / summary]
+  Broker --> Cons[Consumer(s)]
+  P -. decisions .-> FR[Flight Recorder (JSONL)]
+  AKP -. routing .-> FR
+  SLO -. decisions .-> FR
+  Cons -. outcomes .-> FR
+  FR --> Replay[Replay Engine]

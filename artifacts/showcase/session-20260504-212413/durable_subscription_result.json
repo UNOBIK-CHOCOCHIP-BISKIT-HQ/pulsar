@@ -1,0 +1,3 @@
+{
+  "raw_output": "2026-05-05 02:54:21.077 WARN  [0x16d43f000] ClientConnection:1595 | Received unknown request id from server: 6\n{\n  \"consumed_after_restart\": 14,\n  \"consumed_first\": 4,\n  \"expected_remaining\": 14,\n  \"ok\": true,\n  \"produced_first\": 12,\n  \"produced_second\": 6,\n  \"status\": \"ok\",\n  \"subscription\": \"showcase-durable-0504212413\",\n  \"topic\": \"persistent://acme/retail/orders-0504212413\"\n}"
+}

@@ -2,6 +2,7 @@
 
 This folder contains both practical runbooks and theory.
 
+- `PROJECT_JOURNEY.md`: the repo’s end-to-end evolution (naive → capstone).
 - `getting-started.md`: setup, run, and verify locally.
 - `architecture.md`: what each module does and how data flows.
 - `cli-demos.md`: copy-paste command demos with expected output style.
@@ -15,17 +16,19 @@ This folder contains both practical runbooks and theory.
 - `BENCHMARK_HARNESS.md`: reproducible benchmark usage.
 - `REPRODUCIBILITY.md`: one-click artifact reproduction guide.
 - `SDK_USAGE.md`: importable API usage for subsystem reuse.
+- `diagrams/`: mermaid sources for reuse in docs/slides.
 
 Recommended order:
 
-1. `getting-started.md`
-2. `cli-demos.md`
-3. `TA_SHOWCASE_RUNBOOK.md`
-4. `architecture.md`
-5. `pulsar_beginners_to_pro.tex`
-6. `CAPSTONE_OVERVIEW.md`
-7. `DESIGN_DOC.md`
-8. `PAPER_REPORT.md`
+1. `PROJECT_JOURNEY.md`
+2. `getting-started.md`
+3. `cli-demos.md`
+4. `TA_SHOWCASE_RUNBOOK.md`
+5. `architecture.md`
+6. `pulsar_beginners_to_pro.tex`
+7. `CAPSTONE_OVERVIEW.md`
+8. `DESIGN_DOC.md`
+9. `PAPER_REPORT.md`
 
 Build the LaTeX guide as PDF:
 

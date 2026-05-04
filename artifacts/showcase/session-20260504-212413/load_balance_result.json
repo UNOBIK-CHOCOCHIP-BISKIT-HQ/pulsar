@@ -1,0 +1,44 @@
+{
+  "consumer_count": 3,
+  "duplicates": [],
+  "errors": [],
+  "expected_total": 18,
+  "ok": true,
+  "produced": 18,
+  "results": [
+    {
+      "consumed": 6,
+      "consumer": "loadbal-9c9826ff-1",
+      "partitions_seen": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "consumed": 6,
+      "consumer": "loadbal-9c9826ff-2",
+      "partitions_seen": [
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "consumed": 6,
+      "consumer": "loadbal-9c9826ff-3",
+      "partitions_seen": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "run_id": "9c9826ff",
+  "status": "ok",
+  "subscription": "showcase-lb-0504212413-9c9826ff",
+  "topic": "persistent://acme/retail/orders-0504212413",
+  "unique_consumed_total": 18
+}
