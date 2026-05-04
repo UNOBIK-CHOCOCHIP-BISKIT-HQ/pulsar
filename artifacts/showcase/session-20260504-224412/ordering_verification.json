@@ -1,0 +1,14 @@
+{
+  "consumed": 12,
+  "ok": true,
+  "ordering_basis": "message_id",
+  "partitions_seen": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "sequence_field": "sequence",
+  "status": "ok",
+  "violations": []
+}

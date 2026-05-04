@@ -67,6 +67,7 @@ class ShowcaseRunner:
         topic: str,
         service_url: str,
         admin_url: str,
+        cluster_demos: bool = False,
     ) -> None:
         self.repo_root = repo_root
         self.session_root = session_root
@@ -75,6 +76,7 @@ class ShowcaseRunner:
         self.topic = topic
         self.service_url = service_url
         self.admin_url = admin_url
+        self.cluster_demos = cluster_demos
         self.session_dir: Path | None = None
         self.log_file: Path | None = None
         self.artifacts: dict[str, Path] = {}
@@ -241,7 +243,7 @@ class ShowcaseRunner:
         }
 
     def _fault_tolerance(self) -> dict[str, Any]:
-        """Deliverable 5: broker failure — after restart, consumer resumes without duplicate or loss (proposal §4.5)."""
+        """Deliverable 5 (standalone slice): broker restart — consumer resumes without duplicate or loss."""
         assert self.session_dir is not None
         result = self._run_cmd(
             [
@@ -281,6 +283,53 @@ class ShowcaseRunner:
             "topic": result.get("topic", ""),
             "unique_total": result.get("unique_total", 0),
             "overlap_count": len(result.get("overlap_message_ids", []) or []),
+            "ok": True,
+        }
+
+    def _broker_takeover(self) -> dict[str, Any]:
+        """Deliverable 5 (full): broker failure — surviving broker takes over topic ownership."""
+        assert self.session_dir is not None
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "broker-takeover-demo",
+                "--service-url",
+                self.service_url,
+                "--admin-url",
+                self.admin_url,
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--first-batch",
+                "14",
+                "--first-consume",
+                "5",
+                "--second-batch",
+                "7",
+                "--timeout-ms",
+                "12000",
+                "--broker-container",
+                "broker-2",
+                "--topic-prefix",
+                f"showcase-takeover-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "broker_takeover_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["broker_takeover_result"] = out_json
+        if not result.get("ok", False):
+            errs = result.get("errors", [])
+            raise RuntimeError(f"broker takeover demo failed: {errs}")
+        return {
+            "topic": result.get("topic", ""),
+            "owner_before": result.get("owner_before"),
+            "owner_during_outage": result.get("owner_during_outage"),
+            "unique_total": result.get("unique_total", 0),
             "ok": True,
         }
 
@@ -590,11 +639,7 @@ class ShowcaseRunner:
         }
 
     def _load_balance(self) -> dict[str, Any]:
-        """Deliverable 6 (standalone slice): competing consumers share work on a subscription.
-
-        Full coordinator-driven partition rebalance when brokers join/leave is a multi-broker
-        cluster concern (Apache Pulsar); this stage demonstrates consumer-side balance only.
-        """
+        """Deliverable 6 (standalone slice): competing consumers share work on a subscription."""
         assert self.session_dir is not None
         topic = self._session_topic_fqn()
         result = self._run_cmd(
@@ -632,6 +677,49 @@ class ShowcaseRunner:
                 {"consumer": r["consumer"].split("-")[-1], "consumed": r["consumed"]}
                 for r in result.get("results", [])
             ],
+            "ok": True,
+        }
+
+    def _cluster_rebalance(self) -> dict[str, Any]:
+        """Deliverable 6 (full): coordinator-driven partition/bundle rebalance across brokers."""
+        assert self.session_dir is not None
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "cluster-rebalance-demo",
+                "--admin-url",
+                self.admin_url,
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--partitions",
+                "8",
+                "--desired-bundles",
+                "4",
+                "--stop-broker-container",
+                "broker-2",
+                "--timeout-seconds",
+                "60",
+                "--topic-prefix",
+                f"showcase-rebalance-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "cluster_rebalance_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["cluster_rebalance_result"] = out_json
+        if not result.get("ok", False):
+            errors = result.get("errors", [])
+            raise RuntimeError(f"cluster rebalance demo failed: {errors}")
+        return {
+            "topic": result.get("topic", ""),
+            "active_brokers_before": result.get("active_brokers_before", []),
+            "active_brokers_during": result.get("active_brokers_during", []),
+            "active_brokers_after": result.get("active_brokers_after", []),
             "ok": True,
         }
 
@@ -697,8 +785,7 @@ class ShowcaseRunner:
         }
 
     def _retention_policy(self) -> dict[str, Any]:
-        """Deliverable 8: message retention policies — time-based + size-based retention
-        configured on namespace, read-back verifies admin round-trip (proposal §4.8)."""
+        """Deliverable 8 (standalone slice): time- and size-based retention configured and read back."""
         assert self.session_dir is not None
         result = self._run_cmd(
             [
@@ -728,6 +815,50 @@ class ShowcaseRunner:
         return {
             "retention_time_minutes": retention.get("retentionTimeInMinutes"),
             "retention_size_mb": retention.get("retentionSizeInMB"),
+            "ok": True,
+        }
+
+    def _retention_compaction(self) -> dict[str, Any]:
+        """Deliverable 8 (full-ish): trigger storage compaction and inspect internal ledgers."""
+        assert self.session_dir is not None
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "retention-compaction-demo",
+                "--service-url",
+                self.service_url,
+                "--admin-url",
+                self.admin_url,
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--retention-time-minutes",
+                "10",
+                "--retention-size-mb",
+                "128",
+                "--messages",
+                "60",
+                "--timeout-seconds",
+                "45",
+                "--topic-prefix",
+                f"showcase-retention-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "retention_compaction_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["retention_compaction_result"] = out_json
+        if not result.get("ok", False):
+            errors = result.get("errors", [])
+            raise RuntimeError(f"retention compaction demo failed: {errors}")
+        return {
+            "topic": result.get("topic", ""),
+            "retention": result.get("retention", {}) or {},
+            "compaction_status": result.get("compaction_status"),
             "ok": True,
         }
 
@@ -775,6 +906,11 @@ class ShowcaseRunner:
                 "If the broker is slow to restart, increase `--health-timeout-seconds` on the CLI demo.",
                 "Run `pulsar-lab fault-tolerance-demo` manually with --output pretty for details.",
             ],
+            "broker_takeover": [
+                "Start multi-broker Pulsar with `make up-cluster` (docker-compose.cluster.yml).",
+                "Ensure Docker can stop/start `broker-1`/`broker-2` without permission errors.",
+                "Run `pulsar-lab broker-takeover-demo` manually with --output pretty for details.",
+            ],
             "typed_schema_path": [
                 "Verify typed topic bootstrap completed.",
                 "Check schema-related command output in session artifacts.",
@@ -810,6 +946,11 @@ class ShowcaseRunner:
                 "Verify broker partitions are reachable from each consumer thread.",
                 "Run `pulsar-lab load-balance-demo` manually with --output pretty for details.",
             ],
+            "cluster_rebalance": [
+                "Start multi-broker Pulsar with `make up-cluster` (docker-compose.cluster.yml).",
+                "Ensure the stopped broker container name matches `--stop-broker-container` (default: broker-2).",
+                "Run `pulsar-lab cluster-rebalance-demo` manually with --output pretty for details.",
+            ],
             "durable_subscription": [
                 "Verify topic has messages; check that the first-consume batch completed.",
                 "Ensure no other consumer holds the exclusive subscription cursor.",
@@ -819,6 +960,11 @@ class ShowcaseRunner:
                 "Confirm the Pulsar admin API supports the retention endpoint for your version.",
                 "Check that tenant/namespace were created successfully in the bootstrap stage.",
                 "Run `pulsar-lab retention-policy-demo` manually with --output pretty for details.",
+            ],
+            "retention_compaction": [
+                "Confirm topic compaction is enabled and broker has enough resources.",
+                "Increase --timeout-seconds if compaction takes longer on cold start.",
+                "Run `pulsar-lab retention-compaction-demo` manually with --output pretty for details.",
             ],
         }
         return action_map.get(stage_name, ["Reset session and rerun showcase."])
@@ -840,10 +986,10 @@ class ShowcaseRunner:
             ("message_persistence", "Messages survive broker restart; no loss after recovery (proposal D2).", self._message_persistence),
             ("fan_out", "Fan-out: 3 independent subscribers each receive all messages (proposal D3).", self._fan_out),
             ("verify_ordering", "Broker-assigned order per partition verified at consumer (proposal D4).", self._verify_ordering),
-            ("fault_tolerance", "After broker restart, consumer resumes without dup/loss (proposal D5).", self._fault_tolerance),
-            ("load_balance", "Work spread across competing consumers on a shared subscription (proposal D6).", self._load_balance),
+            ("fault_tolerance", "Broker restart: consumer resumes without dup/loss (proposal D5 slice).", self._fault_tolerance),
+            ("load_balance", "Shared-subscription competing consumers (proposal D6 slice).", self._load_balance),
             ("durable_subscription", "Consumer cursor persists; resume after disconnect (proposal D7).", self._durable_subscription),
-            ("retention_policy", "Time + size retention configured and read back (proposal D8).", self._retention_policy),
+            ("retention_policy", "Time + size retention configured and read back (proposal D8 slice).", self._retention_policy),
             ("typed_schema_path", "Typed schema producer/consumer path is validated.", self._typed_schema_path),
             ("capstone_produce", "Adaptive routing + SLO guardrails run on live traffic.", self._capstone_produce),
             ("flight_replay", "Incident timeline is replayable and explainable.", self._flight_replay),
@@ -851,6 +997,37 @@ class ShowcaseRunner:
             ("slo_guardrail_eval", "SLO controller decisions are reproducible from snapshots.", self._slo_eval),
             ("final_summary", "Demo session outputs are indexed for sharing.", self._write_report),
         ]
+        if self.cluster_demos:
+            def _insert_after(stage_name: str, entry: tuple[str, str, Any]) -> None:
+                for idx, (name, _proves, _fn) in enumerate(stage_defs):
+                    if name == stage_name:
+                        stage_defs.insert(idx + 1, entry)
+                        return
+
+            _insert_after(
+                "fault_tolerance",
+                (
+                    "broker_takeover",
+                    "Broker failure: surviving broker takes ownership and clients resume (proposal D5).",
+                    self._broker_takeover,
+                ),
+            )
+            _insert_after(
+                "load_balance",
+                (
+                    "cluster_rebalance",
+                    "Coordinator-driven bundle rebalance across brokers on leave/join (proposal D6).",
+                    self._cluster_rebalance,
+                ),
+            )
+            _insert_after(
+                "retention_policy",
+                (
+                    "retention_compaction",
+                    "Storage compaction triggered and internal ledger state inspected (proposal D8).",
+                    self._retention_compaction,
+                ),
+            )
 
         with lock:
             state.status = "running"
@@ -911,6 +1088,7 @@ class ShowcaseApp:
         topic: str,
         service_url: str,
         admin_url: str,
+        cluster_demos: bool = False,
     ) -> None:
         self.repo_root = repo_root
         self.session_root = session_root
@@ -922,6 +1100,7 @@ class ShowcaseApp:
             topic=topic,
             service_url=service_url,
             admin_url=admin_url,
+            cluster_demos=cluster_demos,
         )
         self.state = ShowcaseState()
         self._lock = threading.Lock()
@@ -1010,6 +1189,7 @@ def serve_showcase(
     service_url: str,
     admin_url: str,
     open_browser: bool = False,
+    cluster_demos: bool = False,
 ) -> None:
     app = ShowcaseApp(
         repo_root=repo_root,
@@ -1019,6 +1199,7 @@ def serve_showcase(
         topic=topic,
         service_url=service_url,
         admin_url=admin_url,
+        cluster_demos=cluster_demos,
     )
 
     class Handler(BaseHTTPRequestHandler):

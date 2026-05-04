@@ -1,0 +1,55 @@
+{
+  "change_set": {
+    "added_fields": [
+      "coupon_code"
+    ],
+    "removed_fields": [
+      "currency"
+    ],
+    "required_added": [
+      "status"
+    ],
+    "required_removed": [
+      "currency"
+    ],
+    "type_changed_fields": [
+      "amount"
+    ]
+  },
+  "impacted_consumers": [
+    {
+      "consumer": "billing-service",
+      "criticality": "high",
+      "impacted_fields": [
+        "amount",
+        "currency"
+      ],
+      "risk_score": 20
+    },
+    {
+      "consumer": "fraud-detector",
+      "criticality": "high",
+      "impacted_fields": [
+        "amount"
+      ],
+      "risk_score": 11
+    },
+    {
+      "consumer": "warehouse-sync",
+      "criticality": "medium",
+      "impacted_fields": [],
+      "risk_score": 3
+    },
+    {
+      "consumer": "analytics-pipeline",
+      "criticality": "low",
+      "impacted_fields": [
+        "amount",
+        "currency"
+      ],
+      "risk_score": 5
+    }
+  ],
+  "risk_level": "critical",
+  "summary_risk_score": 46
+}

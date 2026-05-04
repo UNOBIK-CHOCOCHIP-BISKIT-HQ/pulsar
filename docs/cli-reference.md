@@ -19,8 +19,10 @@ Options:
 
 Commands:
   bootstrap                  Create tenant/namespace/partitioned topic.
+  broker-takeover-demo       Stop a broker in a 2+ broker cluster and...
   capstone-produce           Produce with adaptive partitioning + SLO...
   clean                      Clear all backlog and subscriptions from a topic.
+  cluster-rebalance-demo     Show coordinator-driven broker rebalance when...
   completion                 Generate shell completion script.
   config                     Manage pulsar-lab configuration.
   consume                    Consume JSON messages.
@@ -40,13 +42,15 @@ Commands:
   produce                    Produce JSON messages.
   produce-orders             Produce typed OrderEvent messages.
   read                       Read messages using the Reader API.
+  retention-compaction-demo  Set retention, produce keyed messages, trigger...
   retention-get              Get retention policy for a namespace.
+  retention-policy-demo      Set namespace retention (time + size) and...
   retention-set              Set retention policy for a namespace.
   schema-risk-scan           Predict schema blast radius.
   showcase                   Launch lightweight web UI for the full...
   slo-guardrail-eval         Evaluate SLO guardrail decisions.
   status                     Check broker health, clusters, and tenants.
-  verify-ordering            Verify monotonic ordering per partition using...
+  verify-ordering            Verify per-partition ordering (JSON sequence...
 ```
 
 ## `bootstrap`
@@ -113,6 +117,25 @@ Options:
                           disables)  [required]
   --size-mb INTEGER       Retention size in MB (-1 means unlimited, 0 disables)
                           [required]
+  --example               Print a usage example and exit
+  --help                  Show this message and exit.
+```
+
+## `retention-policy-demo`
+
+```
+Usage: pulsar-lab retention-policy-demo [OPTIONS]
+
+  Set namespace retention (time + size) and verify read-back matches (storage
+  policy).
+
+Options:
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT           [default: acme]
+  --namespace TEXT        [default: retail]
+  --time-minutes INTEGER  [default: 60]
+  --size-mb INTEGER       [default: 512]
   --example               Print a usage example and exit
   --help                  Show this message and exit.
 ```
@@ -354,8 +377,7 @@ Options:
 ```
 Usage: pulsar-lab verify-ordering [OPTIONS]
 
-  Verify monotonic ordering per partition using a sequence field in the JSON
-  payload.
+  Verify per-partition ordering (JSON sequence or broker-assigned MessageId).
 
 Options:
   --service-url TEXT
@@ -366,7 +388,10 @@ Options:
   --initial-position [latest|earliest]
   --max-messages INTEGER
   --timeout-ms INTEGER
-  --sequence-field TEXT           JSON field used to check ordering
+  --sequence-field TEXT           JSON field used when --ordering-basis=payload
+  --ordering-basis [payload|message_id]
+                                  payload: JSON sequence field; message_id:
+                                  broker MessageId order per partition
   --example                       Print a usage example and exit
   --help                          Show this message and exit.
 ```
@@ -478,6 +503,79 @@ Options:
   --help                          Show this message and exit.
 ```
 
+## `broker-takeover-demo`
+
+```
+Usage: pulsar-lab broker-takeover-demo [OPTIONS]
+
+  Stop a broker in a 2+ broker cluster and verify ownership takeover + durable
+  resume.
+
+Options:
+  --service-url TEXT
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT                   [default: acme]
+  --namespace TEXT                [default: retail]
+  --first-batch INTEGER
+  --first-consume INTEGER
+  --second-batch INTEGER
+  --timeout-ms INTEGER
+  --broker-container TEXT         Docker container name to stop (e.g. broker-2).
+                                  If omitted, stops the owning broker.
+  --topic-prefix TEXT             [default: broker-takeover-demo]
+  --health-timeout-seconds FLOAT
+  --restart-sleep-seconds FLOAT
+  --example                       Print a usage example and exit
+  --help                          Show this message and exit.
+```
+
+## `cluster-rebalance-demo`
+
+```
+Usage: pulsar-lab cluster-rebalance-demo [OPTIONS]
+
+  Show coordinator-driven broker rebalance when a broker leaves/joins (multi-
+  broker only).
+
+Options:
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT                 [default: acme]
+  --namespace TEXT              [default: retail]
+  --partitions INTEGER          [default: 8]
+  --topic-prefix TEXT           [default: cluster-rebalance-demo]
+  --desired-bundles INTEGER     [default: 4]
+  --stop-broker-container TEXT  [default: broker-2]
+  --timeout-seconds FLOAT       [default: 60.0]
+  --example                     Print a usage example and exit
+  --help                        Show this message and exit.
+```
+
+## `retention-compaction-demo`
+
+```
+Usage: pulsar-lab retention-compaction-demo [OPTIONS]
+
+  Set retention, produce keyed messages, trigger topic compaction, and inspect
+  internal stats.
+
+Options:
+  --service-url TEXT
+  --admin-url TEXT
+  --cluster TEXT
+  --tenant TEXT                   [default: acme]
+  --namespace TEXT                [default: retail]
+  --retention-time-minutes INTEGER
+                                  [default: 10]
+  --retention-size-mb INTEGER     [default: 128]
+  --messages INTEGER              [default: 60]
+  --timeout-seconds FLOAT         [default: 45.0]
+  --topic-prefix TEXT             [default: retention-compaction-demo]
+  --example                       Print a usage example and exit
+  --help                          Show this message and exit.
+```
+
 ## `hot-key-watch`
 
 ```
@@ -538,6 +636,10 @@ Options:
   --session-root TEXT             [default: artifacts/showcase]
   --open-browser / --no-open-browser
                                   [default: no-open-browser]
+  --cluster-demos / --no-cluster-demos
+                                  Include multi-broker cluster stages (requires
+                                  `make up-cluster`).  [default: no-cluster-
+                                  demos]
   --dry-run                       Print resolved showcase config and exit
   --example                       Print a usage example and exit
   --help                          Show this message and exit.

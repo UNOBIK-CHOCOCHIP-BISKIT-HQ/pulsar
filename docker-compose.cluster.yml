@@ -1,0 +1,175 @@
+version: "3.8"
+
+networks:
+  pulsar:
+    driver: bridge
+
+services:
+  zookeeper:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: zookeeper
+    restart: on-failure
+    networks:
+      - pulsar
+    volumes:
+      - pulsar-zookeeper-data:/pulsar/data/zookeeper
+    environment:
+      - metadataStoreUrl=zk:zookeeper:2181
+      - PULSAR_MEM=-Xms256m -Xmx256m -XX:MaxDirectMemorySize=256m
+    command:
+      - bash
+      - -c
+      - |
+        bin/apply-config-from-env.py conf/zookeeper.conf && \
+        bin/generate-zookeeper-config.sh conf/zookeeper.conf && \
+        exec bin/pulsar zookeeper
+    healthcheck:
+      test: ["CMD", "bin/pulsar-zookeeper-ruok.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  pulsar-init:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: pulsar-init
+    hostname: pulsar-init
+    networks:
+      - pulsar
+    command:
+      - bash
+      - -c
+      - |
+        bin/pulsar initialize-cluster-metadata \
+          --cluster standalone \
+          --zookeeper zookeeper:2181 \
+          --configuration-store zookeeper:2181 \
+          --web-service-url http://broker-1:8080 \
+          --broker-service-url pulsar://broker-1:6650
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+
+  bookie:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: bookie
+    restart: on-failure
+    networks:
+      - pulsar
+    volumes:
+      - pulsar-bookie-data:/pulsar/data/bookkeeper
+    environment:
+      - clusterName=standalone
+      - zkServers=zookeeper:2181
+      - metadataServiceUri=metadata-store:zk:zookeeper:2181
+      - advertisedAddress=bookie
+      - BOOKIE_MEM=-Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+      pulsar-init:
+        condition: service_completed_successfully
+    command:
+      - bash
+      - -c
+      - |
+        bin/apply-config-from-env.py conf/bookkeeper.conf && \
+        exec bin/pulsar bookie
+
+  broker-1:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: broker-1
+    hostname: broker-1
+    restart: on-failure
+    networks:
+      - pulsar
+    ports:
+      - "8080:8080"
+    environment:
+      - metadataStoreUrl=zk:zookeeper:2181
+      - zookeeperServers=zookeeper:2181
+      - clusterName=standalone
+      - managedLedgerDefaultEnsembleSize=1
+      - managedLedgerDefaultWriteQuorum=1
+      - managedLedgerDefaultAckQuorum=1
+      - advertisedAddress=broker-1
+      - internalListenerName=internal
+      - advertisedListeners=internal:pulsar://broker-1:6650
+      - brokerServicePort=6650
+      - webServicePort=8080
+      - PULSAR_MEM=-Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+      bookie:
+        condition: service_started
+    command:
+      - bash
+      - -c
+      - |
+        bin/apply-config-from-env.py conf/broker.conf && \
+        exec bin/pulsar broker
+
+  broker-2:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: broker-2
+    hostname: broker-2
+    restart: on-failure
+    networks:
+      - pulsar
+    environment:
+      - metadataStoreUrl=zk:zookeeper:2181
+      - zookeeperServers=zookeeper:2181
+      - clusterName=standalone
+      - managedLedgerDefaultEnsembleSize=1
+      - managedLedgerDefaultWriteQuorum=1
+      - managedLedgerDefaultAckQuorum=1
+      - advertisedAddress=broker-2
+      - internalListenerName=internal
+      - advertisedListeners=internal:pulsar://broker-2:6650
+      - brokerServicePort=6650
+      - webServicePort=8080
+      - PULSAR_MEM=-Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+      bookie:
+        condition: service_started
+    command:
+      - bash
+      - -c
+      - |
+        bin/apply-config-from-env.py conf/broker.conf && \
+        exec bin/pulsar broker
+
+  proxy:
+    image: apachepulsar/pulsar:3.3.0
+    container_name: pulsar-proxy
+    hostname: pulsar-proxy
+    restart: on-failure
+    networks:
+      - pulsar
+    ports:
+      - "6650:6650"
+    environment:
+      - metadataStoreUrl=zk:zookeeper:2181
+      - configurationMetadataStoreUrl=zk:zookeeper:2181
+      - servicePort=6650
+      - PULSAR_MEM=-Xms256m -Xmx256m -XX:MaxDirectMemorySize=256m
+      - brokerProxyAllowedHostNames=broker-*,pulsar-proxy,localhost
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+      broker-1:
+        condition: service_started
+      broker-2:
+        condition: service_started
+    command:
+      - bash
+      - -c
+      - |
+        bin/apply-config-from-env.py conf/proxy.conf && \
+        exec bin/pulsar proxy
+
+volumes:
+  pulsar-zookeeper-data:
+  pulsar-bookie-data:

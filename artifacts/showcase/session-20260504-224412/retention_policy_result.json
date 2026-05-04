@@ -1,0 +1,15 @@
+{
+  "errors": [],
+  "namespace": "retail",
+  "ok": true,
+  "requested": {
+    "retentionSizeInMB": 512,
+    "retentionTimeInMinutes": 60
+  },
+  "retention": {
+    "retentionSizeInMB": 512,
+    "retentionTimeInMinutes": 60
+  },
+  "status": "ok",
+  "tenant": "acme"
+}

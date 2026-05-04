@@ -60,11 +60,14 @@ from .tui.renderers import (
     warn as render_warn,
 )
 from .verify import (
+    broker_takeover_demo,
+    cluster_rebalance_demo,
     durable_subscription_demo,
     fan_out_demo,
     fault_tolerance_demo,
     load_balance_demo,
     persistence_demo,
+    retention_compaction_demo,
     retention_policy_demo,
     verify_ordering,
 )
@@ -986,6 +989,178 @@ def cmd_fault_tolerance_demo(
         sys.exit(1)
 
 
+# ── broker-takeover-demo ───────────────────────────────────────────────────
+
+@_example_option("broker-takeover-demo")
+@cli.command("broker-takeover-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--first-batch", default=20, type=int)
+@click.option("--first-consume", default=7, type=int)
+@click.option("--second-batch", default=10, type=int)
+@click.option("--timeout-ms", default=12000, type=int)
+@click.option(
+    "--broker-container",
+    default=None,
+    help="Docker container name to stop (e.g. broker-2). If omitted, stops the owning broker.",
+)
+@click.option("--topic-prefix", default="broker-takeover-demo", show_default=True)
+@click.option("--health-timeout-seconds", default=45.0, type=float)
+@click.option("--restart-sleep-seconds", default=3.0, type=float)
+@click.pass_context
+def cmd_broker_takeover_demo(
+    ctx,
+    service_url,
+    admin_url,
+    cluster,
+    tenant,
+    namespace,
+    first_batch,
+    first_consume,
+    second_batch,
+    timeout_ms,
+    broker_container,
+    topic_prefix,
+    health_timeout_seconds,
+    restart_sleep_seconds,
+):
+    """Stop a broker in a 2+ broker cluster and verify ownership takeover + durable resume."""
+    try:
+        result = broker_takeover_demo(
+            service_url=service_url,
+            admin_url=admin_url,
+            cluster=cluster,
+            tenant=tenant,
+            namespace=namespace,
+            first_batch=first_batch,
+            first_consume=first_consume,
+            second_batch=second_batch,
+            timeout_ms=timeout_ms,
+            broker_container=broker_container,
+            topic_prefix=topic_prefix,
+            health_timeout_seconds=health_timeout_seconds,
+            restart_sleep_seconds=restart_sleep_seconds,
+        )
+        _render(ctx, "broker-takeover-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"broker-takeover-demo failed: {exc}")
+        sys.exit(1)
+
+
+# ── cluster-rebalance-demo ────────────────────────────────────────────────
+
+@_example_option("cluster-rebalance-demo")
+@cli.command("cluster-rebalance-demo")
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--partitions", default=8, type=int, show_default=True)
+@click.option("--topic-prefix", default="cluster-rebalance-demo", show_default=True)
+@click.option("--desired-bundles", default=4, type=int, show_default=True)
+@click.option("--stop-broker-container", default="broker-2", show_default=True)
+@click.option("--timeout-seconds", default=60.0, type=float, show_default=True)
+@click.pass_context
+def cmd_cluster_rebalance_demo(
+    ctx,
+    admin_url,
+    cluster,
+    tenant,
+    namespace,
+    partitions,
+    topic_prefix,
+    desired_bundles,
+    stop_broker_container,
+    timeout_seconds,
+):
+    """Show coordinator-driven broker rebalance when a broker leaves/joins (multi-broker only)."""
+    run_id = uuid4().hex[:8]
+    topic_short = f"{topic_prefix}-{run_id}"
+    topic_fqn = f"persistent://{tenant}/{namespace}/{topic_short}"
+    try:
+        admin = PulsarAdmin(admin_url=admin_url, cluster=cluster)
+        admin.bootstrap(tenant=tenant, namespace=namespace, topic=topic_short, partitions=partitions)
+        result = cluster_rebalance_demo(
+            admin_url=admin_url,
+            cluster=cluster,
+            tenant=tenant,
+            namespace=namespace,
+            topic=topic_fqn,
+            partitions=partitions,
+            desired_bundles=desired_bundles,
+            stop_broker_container=stop_broker_container,
+            timeout_seconds=timeout_seconds,
+        )
+        result["run_id"] = run_id
+        _render(ctx, "cluster-rebalance-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"cluster-rebalance-demo failed: {exc}")
+        sys.exit(1)
+
+
+# ── retention-compaction-demo ─────────────────────────────────────────────
+
+@_example_option("retention-compaction-demo")
+@cli.command("retention-compaction-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--retention-time-minutes", default=10, type=int, show_default=True)
+@click.option("--retention-size-mb", default=128, type=int, show_default=True)
+@click.option("--messages", "message_count", default=60, type=int, show_default=True)
+@click.option("--timeout-seconds", default=45.0, type=float, show_default=True)
+@click.option("--topic-prefix", default="retention-compaction-demo", show_default=True)
+@click.pass_context
+def cmd_retention_compaction_demo(
+    ctx,
+    service_url,
+    admin_url,
+    cluster,
+    tenant,
+    namespace,
+    retention_time_minutes,
+    retention_size_mb,
+    message_count,
+    timeout_seconds,
+    topic_prefix,
+):
+    """Set retention, produce keyed messages, trigger topic compaction, and inspect internal stats."""
+    run_id = uuid4().hex[:8]
+    topic_short = f"{topic_prefix}-{run_id}"
+    topic_fqn = f"persistent://{tenant}/{namespace}/{topic_short}"
+    try:
+        admin = PulsarAdmin(admin_url=admin_url, cluster=cluster)
+        admin.bootstrap(tenant=tenant, namespace=namespace, topic=topic_short, partitions=1)
+        result = retention_compaction_demo(
+            service_url=service_url,
+            admin_url=admin_url,
+            cluster=cluster,
+            tenant=tenant,
+            namespace=namespace,
+            topic=topic_fqn,
+            retention_time_minutes=retention_time_minutes,
+            retention_size_mb=retention_size_mb,
+            message_count=message_count,
+            timeout_seconds=timeout_seconds,
+        )
+        result["run_id"] = run_id
+        _render(ctx, "retention-compaction-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"retention-compaction-demo failed: {exc}")
+        sys.exit(1)
+
+
 # ── hot-key-watch ─────────────────────────────────────────────────────────
 
 @_example_option("hot-key-watch")
@@ -1166,6 +1341,12 @@ def cmd_doctor(ctx):
 @click.option("--topic", default="orders", show_default=True)
 @click.option("--session-root", default="artifacts/showcase", show_default=True)
 @click.option("--open-browser/--no-open-browser", default=False, show_default=True)
+@click.option(
+    "--cluster-demos/--no-cluster-demos",
+    default=False,
+    show_default=True,
+    help="Include multi-broker cluster stages (requires `make up-cluster`).",
+)
 @click.option("--dry-run", is_flag=True, default=False, help="Print resolved showcase config and exit")
 @click.pass_context
 def cmd_showcase(
@@ -1177,6 +1358,7 @@ def cmd_showcase(
     topic,
     session_root,
     open_browser,
+    cluster_demos,
     dry_run,
 ):
     """Launch lightweight web UI for the full capstone showcase flow."""
@@ -1191,6 +1373,7 @@ def cmd_showcase(
         "session_root": str(Path(session_root).resolve()),
         "service_url": settings.service_url,
         "admin_url": settings.admin_url,
+        "cluster_demos": bool(cluster_demos),
         "entrypoint": f"http://{host}:{port}",
     }
     if dry_run:
@@ -1209,6 +1392,7 @@ def cmd_showcase(
         service_url=settings.service_url,
         admin_url=settings.admin_url,
         open_browser=open_browser,
+        cluster_demos=cluster_demos,
     )
 
 

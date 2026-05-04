@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
+from urllib.parse import quote
 
 import requests
 
@@ -173,3 +174,174 @@ class PulsarAdmin:
         time_minutes = int(payload.get("retentionTimeInMinutes", -1))
         size_mb = int(payload.get("retentionSizeInMB", -1))
         return {"retentionTimeInMinutes": time_minutes, "retentionSizeInMB": size_mb}
+
+    # ── Broker discovery / load-balancing helpers ─────────────────────────
+
+    def get_active_brokers(self, cluster: str) -> list[str]:
+        """Return active brokers as web service addresses (host:port)."""
+        response = self._request_with_fallback_paths(
+            "GET",
+            (
+                f"/admin/v2/brokers/{cluster}",
+                f"/admin/v2/brokers/{cluster}/getActiveBrokers",
+            ),
+            ok_codes=(200,),
+        )
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise PulsarAdminError(f"GET active brokers returned non-list payload: {payload!r}")
+        return [str(x) for x in payload]
+
+    def get_namespace_policies(self, tenant: str, namespace: str) -> dict[str, object]:
+        response = self._request_with_fallback_paths(
+            "GET",
+            (
+                f"/admin/v2/namespaces/{tenant}/{namespace}",
+                f"/admin/v2/namespaces/{tenant}/{namespace}/getPolicies",
+            ),
+            ok_codes=(200,),
+        )
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise PulsarAdminError(f"GET namespace policies returned non-object payload: {payload!r}")
+        return payload
+
+    def unload_namespace(self, tenant: str, namespace: str) -> None:
+        self._request_with_fallback_paths(
+            "PUT",
+            (
+                f"/admin/v2/namespaces/{tenant}/{namespace}/unload",
+                f"/admin/v2/namespaces/{tenant}/{namespace}/unload/unloadNamespace",
+            ),
+            ok_codes=(204, 200),
+        )
+
+    def unload_namespace_bundle(
+        self,
+        tenant: str,
+        namespace: str,
+        bundle: str,
+        *,
+        destination_broker: str | None = None,
+    ) -> None:
+        qp = f"?destinationBroker={quote(destination_broker, safe='')}" if destination_broker else ""
+        self._request_with_fallback_paths(
+            "PUT",
+            (
+                f"/admin/v2/namespaces/{tenant}/{namespace}/{bundle}/unload{qp}",
+                f"/admin/v2/namespaces/{tenant}/{namespace}/{bundle}/unload/unloadNamespaceBundle{qp}",
+            ),
+            ok_codes=(204, 200),
+        )
+
+    def split_namespace_bundle(
+        self,
+        tenant: str,
+        namespace: str,
+        bundle: str,
+        *,
+        unload_split_bundles: bool = True,
+        split_algorithm: str | None = None,
+    ) -> None:
+        # pulsar-admin exposes this as `--unload`. Different Pulsar versions accept either:
+        # - ?unload=true
+        # - ?unloadSplitBundles=true
+        # We try both.
+        algo_qp = f"&splitAlgorithmName={quote(split_algorithm, safe='')}" if split_algorithm else ""
+        qp_unload = "true" if unload_split_bundles else "false"
+
+        paths = (
+            f"/admin/v2/namespaces/{tenant}/{namespace}/{bundle}/split?unload={qp_unload}{algo_qp}",
+            f"/admin/v2/namespaces/{tenant}/{namespace}/{bundle}/split/splitNamespaceBundle?unloadSplitBundles={qp_unload}{algo_qp}",
+        )
+        self._request_with_fallback_paths(
+            "PUT",
+            paths,
+            ok_codes=(204, 200),
+        )
+
+    # ── Topic lookup ──────────────────────────────────────────────────────
+
+    @staticmethod
+    def _parse_topic(topic_fqn: str) -> tuple[str, str, str, str]:
+        """Parse `persistent://tenant/namespace/topic` into (domain, tenant, namespace, topic)."""
+        if "://" not in topic_fqn:
+            raise ValueError(f"Invalid topic format (missing scheme): {topic_fqn!r}")
+        domain, rest = topic_fqn.split("://", 1)
+        parts = rest.split("/", 2)
+        if len(parts) != 3 or not all(parts):
+            raise ValueError(f"Invalid topic format: {topic_fqn!r}")
+        tenant, namespace, topic = parts
+        return domain, tenant, namespace, topic
+
+    def lookup_topic(self, topic_fqn: str) -> dict[str, str]:
+        """Look up the owner broker for a topic/partition via the broker lookup REST endpoint."""
+        domain, tenant, namespace, topic = self._parse_topic(topic_fqn)
+        path = f"/lookup/v2/topic/{domain}/{tenant}/{namespace}/{quote(topic, safe='')}/lookupTopicAsync"
+        response = self._request("GET", path, ok_codes=(200,))
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = response.text.strip()
+
+        # Depending on broker version, this may be a string or an object.
+        if isinstance(payload, str):
+            return {"brokerUrl": payload}
+        if isinstance(payload, dict):
+            out: dict[str, str] = {}
+            for k in ("brokerUrl", "brokerUrlTls", "httpUrl", "httpUrlTls"):
+                v = payload.get(k)
+                if isinstance(v, str) and v:
+                    out[k] = v
+            if out:
+                return out
+        raise PulsarAdminError(f"Unexpected lookup payload for {topic_fqn!r}: {payload!r}")
+
+    def get_bundle_range(self, topic_fqn: str) -> str:
+        domain, tenant, namespace, topic = self._parse_topic(topic_fqn)
+        path = f"/lookup/v2/topic/{domain}/{tenant}/{namespace}/{quote(topic, safe='')}/bundle/getNamespaceBundle"
+        response = self._request("GET", path, ok_codes=(200,))
+        bundle = (response.text or "").strip().strip('"')
+        if not bundle:
+            raise PulsarAdminError(f"Empty bundle-range response for {topic_fqn!r}")
+        return bundle
+
+    # ── Compaction / internal stats ───────────────────────────────────────
+
+    def trigger_topic_compaction(self, topic_fqn: str) -> None:
+        domain, tenant, namespace, topic = self._parse_topic(topic_fqn)
+        if domain != "persistent":
+            raise ValueError("Compaction is only supported for persistent topics in this demo")
+        self._request(
+            "PUT",
+            f"/admin/v2/persistent/{tenant}/{namespace}/{quote(topic, safe='')}/compaction",
+            ok_codes=(204, 200, 202),
+        )
+
+    def get_topic_compaction_status(self, topic_fqn: str) -> dict[str, object]:
+        domain, tenant, namespace, topic = self._parse_topic(topic_fqn)
+        if domain != "persistent":
+            raise ValueError("Compaction is only supported for persistent topics in this demo")
+        response = self._request(
+            "GET",
+            f"/admin/v2/persistent/{tenant}/{namespace}/{quote(topic, safe='')}/compaction",
+            ok_codes=(200,),
+        )
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise PulsarAdminError(f"Compaction status returned non-object payload: {payload!r}")
+        return payload
+
+    def get_topic_internal_stats(self, topic_fqn: str) -> dict[str, object]:
+        domain, tenant, namespace, topic = self._parse_topic(topic_fqn)
+        if domain != "persistent":
+            raise ValueError("Internal stats are only supported for persistent topics in this demo")
+        response = self._request(
+            "GET",
+            f"/admin/v2/persistent/{tenant}/{namespace}/{quote(topic, safe='')}/internalStats",
+            ok_codes=(200,),
+        )
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise PulsarAdminError(f"Internal stats returned non-object payload: {payload!r}")
+        return payload

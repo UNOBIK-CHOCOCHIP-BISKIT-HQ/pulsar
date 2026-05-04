@@ -1,0 +1,16 @@
+{
+  "consumed_after_restart": 16,
+  "consumed_first": 5,
+  "errors": [],
+  "expected_remaining": 16,
+  "expected_unique_total": 21,
+  "ok": true,
+  "overlap_message_ids": [],
+  "produced_first": 14,
+  "produced_second": 7,
+  "run_id": "9f75d9ec",
+  "status": "ok",
+  "subscription": "fault-sub-9f75d9ec",
+  "topic": "persistent://acme/retail/showcase-fault-0504224412-9f75d9ec",
+  "unique_total": 21
+}

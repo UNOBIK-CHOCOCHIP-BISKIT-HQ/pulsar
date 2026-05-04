@@ -1,0 +1,84 @@
+{
+  "consume_orders": {
+    "consumed": 5,
+    "messages": [
+      {
+        "amount": 33.25,
+        "created_at": "2026-05-04T22:44:49.674495+00:00",
+        "currency": "USD",
+        "customer_id": "customer-04",
+        "message_id": "(546,0,0,0)",
+        "order_id": "ord-00003"
+      },
+      {
+        "amount": 27.75,
+        "created_at": "2026-05-04T22:44:49.645624+00:00",
+        "currency": "USD",
+        "customer_id": "customer-02",
+        "message_id": "(547,0,1,0)",
+        "order_id": "ord-00001"
+      },
+      {
+        "amount": 36.0,
+        "created_at": "2026-05-04T22:44:49.687363+00:00",
+        "currency": "USD",
+        "customer_id": "customer-05",
+        "message_id": "(546,1,0,0)",
+        "order_id": "ord-00004"
+      },
+      {
+        "amount": 38.75,
+        "created_at": "2026-05-04T22:44:49.701425+00:00",
+        "currency": "USD",
+        "customer_id": "customer-06",
+        "message_id": "(546,2,0,0)",
+        "order_id": "ord-00005"
+      },
+      {
+        "amount": 30.5,
+        "created_at": "2026-05-04T22:44:49.660504+00:00",
+        "currency": "USD",
+        "customer_id": "customer-03",
+        "message_id": "(547,1,1,0)",
+        "order_id": "ord-00002"
+      }
+    ],
+    "status": "ok"
+  },
+  "produce_orders": {
+    "messages": [
+      {
+        "amount": 27.75,
+        "customer_id": "customer-02",
+        "message_id": "(547,0,1,0)",
+        "order_id": "ord-00001"
+      },
+      {
+        "amount": 30.5,
+        "customer_id": "customer-03",
+        "message_id": "(547,1,1,0)",
+        "order_id": "ord-00002"
+      },
+      {
+        "amount": 33.25,
+        "customer_id": "customer-04",
+        "message_id": "(546,0,0,0)",
+        "order_id": "ord-00003"
+      },
+      {
+        "amount": 36.0,
+        "customer_id": "customer-05",
+        "message_id": "(546,1,0,0)",
+        "order_id": "ord-00004"
+      },
+      {
+        "amount": 38.75,
+        "customer_id": "customer-06",
+        "message_id": "(546,2,0,0)",
+        "order_id": "ord-00005"
+      }
+    ],
+    "produced": 5,
+    "status": "ok"
+  }
+}

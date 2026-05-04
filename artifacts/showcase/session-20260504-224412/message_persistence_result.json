@@ -1,0 +1,11 @@
+{
+  "consumed": 12,
+  "errors": [],
+  "expected": 12,
+  "ok": true,
+  "produced": 12,
+  "run_id": "61d02e88",
+  "status": "ok",
+  "subscription": "persistence-sub-61d02e88",
+  "topic": "persistent://acme/retail/showcase-persist-0504224412-61d02e88"
+}

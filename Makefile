@@ -6,6 +6,7 @@ BLUE   := \033[34m
 RESET  := \033[0m
 
 .PHONY: help up down install init doctor bootstrap produce consume demo demo-auto \
+        up-cluster down-cluster \
         showcase compile capstone-experiments reproduce-paper fault-matrix incident-replay \
         schema-gate watch persistence-demo test lint typecheck docs clean
 
@@ -13,7 +14,9 @@ help:
 	@printf "$(BOLD)Pulsar Lab — available targets$(RESET)\n\n"
 	@printf "$(CYAN)$(BOLD)Infrastructure$(RESET)\n"
 	@printf "  $(GREEN)make up$(RESET)                Start Pulsar standalone in Docker\n"
+	@printf "  $(GREEN)make up-cluster$(RESET)         Start 2-broker Pulsar cluster + proxy in Docker\n"
 	@printf "  $(GREEN)make down$(RESET)              Stop and remove Pulsar container + volume\n"
+	@printf "  $(GREEN)make down-cluster$(RESET)       Stop and remove Pulsar cluster containers + volumes\n"
 	@printf "  $(GREEN)make install$(RESET)           Install this project in editable mode\n"
 	@printf "  $(GREEN)make init$(RESET)              Interactive config wizard\n"
 	@printf "  $(GREEN)make doctor$(RESET)            Run environment diagnostics\n"
@@ -44,6 +47,12 @@ up:
 
 down:
 	docker-compose down -v
+
+up-cluster:
+	docker-compose -f docker-compose.cluster.yml up -d
+
+down-cluster:
+	docker-compose -f docker-compose.cluster.yml down -v
 
 install:
 	python -m pip install -e .

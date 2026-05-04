@@ -1,0 +1,11 @@
+{
+  "consumed_after_restart": 14,
+  "consumed_first": 4,
+  "expected_remaining": 14,
+  "ok": true,
+  "produced_first": 12,
+  "produced_second": 6,
+  "status": "ok",
+  "subscription": "showcase-durable-0504224412",
+  "topic": "persistent://acme/retail/orders-0504224412-durable"
+}

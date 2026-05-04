@@ -103,6 +103,23 @@ EXAMPLES: dict[str, str] = {
         "  --tenant acme --namespace retail \\\n"
         "  --first-batch 20 --first-consume 7 --second-batch 10"
     ),
+    "broker-takeover-demo": (
+        "# Requires multi-broker Pulsar: make up-cluster\n"
+        "pulsar-lab broker-takeover-demo \\\n"
+        "  --tenant acme --namespace retail \\\n"
+        "  --first-batch 20 --first-consume 7 --second-batch 10"
+    ),
+    "cluster-rebalance-demo": (
+        "# Requires multi-broker Pulsar: make up-cluster\n"
+        "pulsar-lab cluster-rebalance-demo \\\n"
+        "  --tenant acme --namespace retail \\\n"
+        "  --partitions 8 --desired-bundles 4 --stop-broker-container broker-2"
+    ),
+    "retention-compaction-demo": (
+        "pulsar-lab retention-compaction-demo \\\n"
+        "  --tenant acme --namespace retail \\\n"
+        "  --retention-time-minutes 10 --retention-size-mb 128 --messages 60"
+    ),
     "read": (
         "pulsar-lab read \\\n"
         "  --topic persistent://acme/retail/orders \\\n"

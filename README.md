@@ -119,6 +119,9 @@ pulsar-lab --output pretty consume ...          # force rich output
 | `load-balance-demo` | Competing-consumer load distribution demo (shared subscription) |
 | `persistence-demo` | Produce → restart broker → consume (persistence check) |
 | `fault-tolerance-demo` | Durable subscription resume across broker restart |
+| `broker-takeover-demo` | Stop a broker in a multi-broker cluster; verify ownership takeover + durable resume |
+| `cluster-rebalance-demo` | Coordinator-driven partition ownership rebalance when brokers leave/join (multi-broker) |
+| `retention-compaction-demo` | Retention policy + topic compaction trigger with internal stats inspection |
 | `retention-get` | Get namespace retention policy |
 | `retention-set` | Set namespace retention policy |
 | `capstone-produce` | Adaptive partitioner + SLO guardrail + flight recording |
