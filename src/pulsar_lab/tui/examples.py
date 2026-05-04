@@ -59,6 +59,50 @@ EXAMPLES: dict[str, str] = {
         "  --topics persistent://acme/retail/returns \\\n"
         "  --subscription fan-out-sub"
     ),
+    "retention-get": (
+        "pulsar-lab retention-get \\\n"
+        "  --tenant acme --namespace retail"
+    ),
+    "retention-set": (
+        "pulsar-lab retention-set \\\n"
+        "  --tenant acme --namespace retail \\\n"
+        "  --time-minutes 10 --size-mb 100"
+    ),
+    "verify-ordering": (
+        "pulsar-lab verify-ordering \\\n"
+        "  --topic persistent://acme/retail/orders \\\n"
+        "  --subscription ordering-sub --max-messages 50 \\\n"
+        "  --ordering-basis message_id"
+    ),
+    "retention-policy-demo": (
+        "pulsar-lab retention-policy-demo \\\n"
+        "  --tenant acme --namespace retail \\\n"
+        "  --time-minutes 60 --size-mb 512"
+    ),
+    "fan-out-demo": (
+        "pulsar-lab fan-out-demo \\\n"
+        "  --topic persistent://acme/retail/orders \\\n"
+        "  --consumers 3 --messages 10"
+    ),
+    "durable-subscription-demo": (
+        "pulsar-lab durable-subscription-demo \\\n"
+        "  --topic persistent://acme/retail/orders \\\n"
+        "  --first-batch 20 --first-consume 7 --second-batch 10"
+    ),
+    "load-balance-demo": (
+        "pulsar-lab load-balance-demo \\\n"
+        "  --topic persistent://acme/retail/orders \\\n"
+        "  --consumers 3 --messages 60"
+    ),
+    "persistence-demo": (
+        "pulsar-lab persistence-demo \\\n"
+        "  --tenant acme --namespace retail --count 15"
+    ),
+    "fault-tolerance-demo": (
+        "pulsar-lab fault-tolerance-demo \\\n"
+        "  --tenant acme --namespace retail \\\n"
+        "  --first-batch 20 --first-consume 7 --second-batch 10"
+    ),
     "read": (
         "pulsar-lab read \\\n"
         "  --topic persistent://acme/retail/orders \\\n"

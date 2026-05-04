@@ -70,6 +70,13 @@ def test_showcase_stage_order_is_deterministic(monkeypatch: pytest.MonkeyPatch, 
     monkeypatch.setattr(runner, "_preflight", _ok("_preflight"))
     monkeypatch.setattr(runner, "_bootstrap", _ok("_bootstrap"))
     monkeypatch.setattr(runner, "_json_roundtrip", _ok("_json_roundtrip"))
+    monkeypatch.setattr(runner, "_message_persistence", _ok("_message_persistence"))
+    monkeypatch.setattr(runner, "_fan_out", _ok("_fan_out"))
+    monkeypatch.setattr(runner, "_verify_ordering", _ok("_verify_ordering"))
+    monkeypatch.setattr(runner, "_fault_tolerance", _ok("_fault_tolerance"))
+    monkeypatch.setattr(runner, "_load_balance", _ok("_load_balance"))
+    monkeypatch.setattr(runner, "_durable_subscription", _ok("_durable_subscription"))
+    monkeypatch.setattr(runner, "_retention_policy", _ok("_retention_policy"))
     monkeypatch.setattr(runner, "_typed_schema_path", _ok("_typed_schema_path"))
     monkeypatch.setattr(runner, "_capstone_produce", _ok("_capstone_produce"))
     monkeypatch.setattr(runner, "_flight_replay", _ok("_flight_replay"))
@@ -83,6 +90,13 @@ def test_showcase_stage_order_is_deterministic(monkeypatch: pytest.MonkeyPatch, 
         "preflight",
         "bootstrap",
         "json_roundtrip",
+        "message_persistence",
+        "fan_out",
+        "verify_ordering",
+        "fault_tolerance",
+        "load_balance",
+        "durable_subscription",
+        "retention_policy",
         "typed_schema_path",
         "capstone_produce",
         "flight_replay",
@@ -94,6 +108,13 @@ def test_showcase_stage_order_is_deterministic(monkeypatch: pytest.MonkeyPatch, 
         "_preflight",
         "_bootstrap",
         "_json_roundtrip",
+        "_message_persistence",
+        "_fan_out",
+        "_verify_ordering",
+        "_fault_tolerance",
+        "_load_balance",
+        "_durable_subscription",
+        "_retention_policy",
         "_typed_schema_path",
         "_capstone_produce",
         "_flight_replay",
@@ -101,6 +122,7 @@ def test_showcase_stage_order_is_deterministic(monkeypatch: pytest.MonkeyPatch, 
         "_slo_eval",
         "_write_report",
     ]
+
 
 
 def test_showcase_failure_sets_recovery_actions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

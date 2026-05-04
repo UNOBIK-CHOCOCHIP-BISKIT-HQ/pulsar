@@ -8,6 +8,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
+from uuid import uuid4
 
 import click
 import requests
@@ -57,6 +58,15 @@ from .tui.renderers import (
 )
 from .tui.renderers import (
     warn as render_warn,
+)
+from .verify import (
+    durable_subscription_demo,
+    fan_out_demo,
+    fault_tolerance_demo,
+    load_balance_demo,
+    persistence_demo,
+    retention_policy_demo,
+    verify_ordering,
 )
 
 # ── Version ───────────────────────────────────────────────────────────────
@@ -211,6 +221,87 @@ def cmd_clean(ctx, admin_url, cluster, tenant, namespace, topic):
     _render(ctx, "clean", {"status": "ok", "tenant": tenant,
                            "namespace": namespace, "topic": topic,
                            "subscriptions_cleared": cleared})
+
+
+# ── retention-get ─────────────────────────────────────────────────────────
+
+@_example_option("retention-get")
+@cli.command("retention-get")
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--tenant", required=True)
+@click.option("--namespace", required=True)
+@click.pass_context
+def cmd_retention_get(ctx, admin_url, tenant, namespace):
+    """Get retention policy for a namespace."""
+    try:
+        admin = PulsarAdmin(admin_url=admin_url, cluster=load_settings().cluster)
+        retention = admin.get_namespace_retention(tenant=tenant, namespace=namespace)
+    except Exception as exc:
+        render_error(f"retention-get failed: {exc}")
+        sys.exit(1)
+    _render(ctx, "retention-get", {"status": "ok", "tenant": tenant, "namespace": namespace, "retention": retention})
+
+
+# ── retention-set ─────────────────────────────────────────────────────────
+
+@_example_option("retention-set")
+@cli.command("retention-set")
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--tenant", required=True)
+@click.option("--namespace", required=True)
+@click.option("--time-minutes", required=True, type=int, help="Retention time in minutes (-1 means unlimited, 0 disables)")
+@click.option("--size-mb", required=True, type=int, help="Retention size in MB (-1 means unlimited, 0 disables)")
+@click.pass_context
+def cmd_retention_set(ctx, admin_url, tenant, namespace, time_minutes, size_mb):
+    """Set retention policy for a namespace."""
+    try:
+        admin = PulsarAdmin(admin_url=admin_url, cluster=load_settings().cluster)
+        admin.set_namespace_retention(tenant=tenant, namespace=namespace, time_minutes=time_minutes, size_mb=size_mb)
+        retention = admin.get_namespace_retention(tenant=tenant, namespace=namespace)
+    except Exception as exc:
+        render_error(f"retention-set failed: {exc}")
+        sys.exit(1)
+    _render(
+        ctx,
+        "retention-set",
+        {"status": "ok", "tenant": tenant, "namespace": namespace, "retention": retention},
+    )
+
+
+# ── retention-policy-demo ─────────────────────────────────────────────────
+
+@_example_option("retention-policy-demo")
+@cli.command("retention-policy-demo")
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--time-minutes", default=60, type=int, show_default=True)
+@click.option("--size-mb", default=512, type=int, show_default=True)
+@click.pass_context
+def cmd_retention_policy_demo(
+    ctx, admin_url, cluster, tenant, namespace, time_minutes, size_mb
+):
+    """Set namespace retention (time + size) and verify read-back matches (storage policy)."""
+    try:
+        result = retention_policy_demo(
+            admin_url=admin_url,
+            cluster=cluster,
+            tenant=tenant,
+            namespace=namespace,
+            time_minutes=time_minutes,
+            size_mb=size_mb,
+        )
+        _render(
+            ctx,
+            "retention-policy-demo",
+            {"status": "ok" if result["ok"] else "fail", **result},
+        )
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"retention-policy-demo failed: {exc}")
+        sys.exit(1)
 
 
 # ── produce ───────────────────────────────────────────────────────────────
@@ -619,6 +710,279 @@ def cmd_read(ctx, service_url, topic, start_message_id, max_messages, timeout_ms
         _render(ctx, "read", {"status": "ok", "read": len(messages), "messages": messages})
     except Exception as exc:
         render_error(f"read failed: {exc}")
+        sys.exit(1)
+
+
+# ── verify-ordering ───────────────────────────────────────────────────────
+
+@_example_option("verify-ordering")
+@cli.command("verify-ordering")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--subscription", required=True)
+@click.option("--consumer-name", default="pulsar-lab-ordering-verifier")
+@click.option("--consumer-type", default="shared",
+              type=click.Choice(["exclusive", "shared", "failover", "key_shared"]))
+@click.option("--initial-position", default="earliest", type=click.Choice(["latest", "earliest"]))
+@click.option("--max-messages", default=50, type=int)
+@click.option("--timeout-ms", default=5000, type=int)
+@click.option("--sequence-field", default="sequence", help="JSON field used when --ordering-basis=payload")
+@click.option(
+    "--ordering-basis",
+    default="payload",
+    type=click.Choice(["payload", "message_id"]),
+    help="payload: JSON sequence field; message_id: broker MessageId order per partition",
+)
+@click.pass_context
+def cmd_verify_ordering(
+    ctx,
+    service_url,
+    topic,
+    subscription,
+    consumer_name,
+    consumer_type,
+    initial_position,
+    max_messages,
+    timeout_ms,
+    sequence_field,
+    ordering_basis,
+):
+    """Verify per-partition ordering (JSON sequence or broker-assigned MessageId)."""
+    try:
+        result = verify_ordering(
+            service_url=service_url,
+            topic=topic,
+            subscription=subscription,
+            consumer_name=consumer_name,
+            consumer_type=consumer_type,
+            initial_position=initial_position,
+            max_messages=max_messages,
+            timeout_ms=timeout_ms,
+            sequence_field=sequence_field,
+            ordering_basis=ordering_basis,
+        )
+        _render(ctx, "verify-ordering", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"verify-ordering failed: {exc}")
+        sys.exit(1)
+
+
+# ── fan-out-demo ─────────────────────────────────────────────────────────
+
+@_example_option("fan-out-demo")
+@cli.command("fan-out-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--consumers", "consumer_count", default=3, type=int)
+@click.option("--messages", "message_count", default=10, type=int)
+@click.option("--timeout-ms", default=8000, type=int)
+@click.option("--subscription-prefix", default="fan-out-sub")
+@click.pass_context
+def cmd_fan_out_demo(ctx, service_url, topic, consumer_count, message_count, timeout_ms, subscription_prefix):
+    """Demonstrate pub-sub fan-out by running multiple consumers with unique subscriptions."""
+    try:
+        result = fan_out_demo(
+            service_url=service_url,
+            topic=topic,
+            consumer_count=consumer_count,
+            message_count=message_count,
+            timeout_ms=timeout_ms,
+            base_subscription=subscription_prefix,
+        )
+        _render(ctx, "fan-out-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"fan-out-demo failed: {exc}")
+        sys.exit(1)
+
+
+# ── durable-subscription-demo ─────────────────────────────────────────────
+
+@_example_option("durable-subscription-demo")
+@cli.command("durable-subscription-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--subscription", default=None, help="If omitted, a unique subscription is generated")
+@click.option("--first-batch", default=20, type=int)
+@click.option("--first-consume", default=7, type=int)
+@click.option("--second-batch", default=10, type=int)
+@click.option("--timeout-ms", default=8000, type=int)
+@click.pass_context
+def cmd_durable_subscription_demo(ctx, service_url, topic, subscription, first_batch, first_consume, second_batch, timeout_ms):
+    """Demonstrate durable subscription resume across consumer restarts."""
+    if subscription is None:
+        subscription = f"durable-sub-{uuid4().hex[:8]}"
+    try:
+        result = durable_subscription_demo(
+            service_url=service_url,
+            topic=topic,
+            subscription=subscription,
+            first_batch=first_batch,
+            first_consume=first_consume,
+            second_batch=second_batch,
+            timeout_ms=timeout_ms,
+        )
+        _render(ctx, "durable-subscription-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"durable-subscription-demo failed: {exc}")
+        sys.exit(1)
+
+
+# ── load-balance-demo ──────────────────────────────────────────────────────
+
+@_example_option("load-balance-demo")
+@cli.command("load-balance-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--topic", required=True)
+@click.option("--consumers", "consumer_count", default=3, type=int)
+@click.option("--messages", "message_count", default=60, type=int)
+@click.option("--timeout-ms", default=2000, type=int)
+@click.option("--overall-timeout-ms", default=20000, type=int)
+@click.option("--subscription-prefix", default="load-balance-sub")
+@click.pass_context
+def cmd_load_balance_demo(
+    ctx,
+    service_url,
+    topic,
+    consumer_count,
+    message_count,
+    timeout_ms,
+    overall_timeout_ms,
+    subscription_prefix,
+):
+    """Demonstrate load distribution across competing consumers (shared subscription)."""
+    try:
+        result = load_balance_demo(
+            service_url=service_url,
+            topic=topic,
+            consumer_count=consumer_count,
+            message_count=message_count,
+            timeout_ms=timeout_ms,
+            overall_timeout_ms=overall_timeout_ms,
+            base_subscription=subscription_prefix,
+        )
+        _render(ctx, "load-balance-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"load-balance-demo failed: {exc}")
+        sys.exit(1)
+
+
+# ── persistence-demo ───────────────────────────────────────────────────────
+
+@_example_option("persistence-demo")
+@cli.command("persistence-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--count", default=15, type=int)
+@click.option("--timeout-ms", default=8000, type=int)
+@click.option("--container", "container_name", default="pulsar-standalone", show_default=True)
+@click.option("--topic-prefix", default="persistence-demo", show_default=True)
+@click.option("--health-timeout-seconds", default=45.0, type=float)
+@click.option("--restart-sleep-seconds", default=3.0, type=float)
+@click.pass_context
+def cmd_persistence_demo(
+    ctx,
+    service_url,
+    admin_url,
+    cluster,
+    tenant,
+    namespace,
+    count,
+    timeout_ms,
+    container_name,
+    topic_prefix,
+    health_timeout_seconds,
+    restart_sleep_seconds,
+):
+    """Produce → restart broker → consume; validates message persistence across restart."""
+    try:
+        result = persistence_demo(
+            service_url=service_url,
+            admin_url=admin_url,
+            cluster=cluster,
+            tenant=tenant,
+            namespace=namespace,
+            count=count,
+            timeout_ms=timeout_ms,
+            container_name=container_name,
+            topic_prefix=topic_prefix,
+            health_timeout_seconds=health_timeout_seconds,
+            restart_sleep_seconds=restart_sleep_seconds,
+        )
+        _render(ctx, "persistence-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"persistence-demo failed: {exc}")
+        sys.exit(1)
+
+
+# ── fault-tolerance-demo ───────────────────────────────────────────────────
+
+@_example_option("fault-tolerance-demo")
+@cli.command("fault-tolerance-demo")
+@click.option("--service-url", default=lambda: load_settings().service_url)
+@click.option("--admin-url", default=lambda: load_settings().admin_url)
+@click.option("--cluster", default=lambda: load_settings().cluster)
+@click.option("--tenant", default="acme", show_default=True)
+@click.option("--namespace", default="retail", show_default=True)
+@click.option("--first-batch", default=20, type=int)
+@click.option("--first-consume", default=7, type=int)
+@click.option("--second-batch", default=10, type=int)
+@click.option("--timeout-ms", default=8000, type=int)
+@click.option("--container", "container_name", default="pulsar-standalone", show_default=True)
+@click.option("--topic-prefix", default="fault-tolerance-demo", show_default=True)
+@click.option("--health-timeout-seconds", default=45.0, type=float)
+@click.option("--restart-sleep-seconds", default=3.0, type=float)
+@click.pass_context
+def cmd_fault_tolerance_demo(
+    ctx,
+    service_url,
+    admin_url,
+    cluster,
+    tenant,
+    namespace,
+    first_batch,
+    first_consume,
+    second_batch,
+    timeout_ms,
+    container_name,
+    topic_prefix,
+    health_timeout_seconds,
+    restart_sleep_seconds,
+):
+    """Validate durable subscription resume across a broker restart."""
+    try:
+        result = fault_tolerance_demo(
+            service_url=service_url,
+            admin_url=admin_url,
+            cluster=cluster,
+            tenant=tenant,
+            namespace=namespace,
+            first_batch=first_batch,
+            first_consume=first_consume,
+            second_batch=second_batch,
+            timeout_ms=timeout_ms,
+            container_name=container_name,
+            topic_prefix=topic_prefix,
+            health_timeout_seconds=health_timeout_seconds,
+            restart_sleep_seconds=restart_sleep_seconds,
+        )
+        _render(ctx, "fault-tolerance-demo", {"status": "ok" if result["ok"] else "fail", **result})
+        if not result["ok"]:
+            sys.exit(2)
+    except Exception as exc:
+        render_error(f"fault-tolerance-demo failed: {exc}")
         sys.exit(1)
 
 

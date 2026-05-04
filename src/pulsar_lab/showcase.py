@@ -200,6 +200,90 @@ class ShowcaseRunner:
             ]
         )
 
+    def _message_persistence(self) -> dict[str, Any]:
+        """Deliverable 2: durable log — messages readable after broker process restart (proposal §4.2)."""
+        assert self.session_dir is not None
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "persistence-demo",
+                "--service-url",
+                self.service_url,
+                "--admin-url",
+                self.admin_url,
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--count",
+                "12",
+                "--timeout-ms",
+                "12000",
+                "--topic-prefix",
+                f"showcase-persist-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "message_persistence_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["message_persistence_result"] = out_json
+        if not result.get("ok", False):
+            errs = result.get("errors", [])
+            raise RuntimeError(f"message persistence demo failed: {errs}")
+        return {
+            "topic": result.get("topic", ""),
+            "produced": result.get("produced", 0),
+            "consumed": result.get("consumed", 0),
+            "ok": True,
+        }
+
+    def _fault_tolerance(self) -> dict[str, Any]:
+        """Deliverable 5: broker failure — after restart, consumer resumes without duplicate or loss (proposal §4.5)."""
+        assert self.session_dir is not None
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "fault-tolerance-demo",
+                "--service-url",
+                self.service_url,
+                "--admin-url",
+                self.admin_url,
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--first-batch",
+                "14",
+                "--first-consume",
+                "5",
+                "--second-batch",
+                "7",
+                "--timeout-ms",
+                "12000",
+                "--topic-prefix",
+                f"showcase-fault-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "fault_tolerance_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["fault_tolerance_result"] = out_json
+        if not result.get("ok", False):
+            errs = result.get("errors", [])
+            raise RuntimeError(f"fault tolerance demo failed: {errs}")
+        return {
+            "topic": result.get("topic", ""),
+            "unique_total": result.get("unique_total", 0),
+            "overlap_count": len(result.get("overlap_message_ids", []) or []),
+            "ok": True,
+        }
+
     def _json_roundtrip(self) -> dict[str, Any]:
         assert self.session_dir is not None
         topic = self._session_topic_fqn()
@@ -411,6 +495,242 @@ class ShowcaseRunner:
         self.artifacts["slo_guardrail_eval"] = out_json
         return {"decisions": len(result.get("decisions", []))}
 
+    def _verify_ordering(self) -> dict[str, Any]:
+        """Deliverable 4: ordering guarantees — sequence numbers assigned at broker,
+        verified at consumer per partition (proposal §4.4)."""
+        assert self.session_dir is not None
+        topic = self._session_topic_fqn()
+        # Produce a small batch, then verify per-partition ordering via message_id basis.
+        self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "produce",
+                "--topic",
+                topic,
+                "--count",
+                "12",
+                "--interval-ms",
+                "0",
+            ]
+        )
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "verify-ordering",
+                "--topic",
+                topic,
+                "--subscription",
+                f"showcase-ordering-{self.session_token}",
+                "--consumer-type",
+                "exclusive",
+                "--initial-position",
+                "earliest",
+                "--max-messages",
+                "12",
+                "--ordering-basis",
+                "message_id",
+            ]
+        )
+        out_json = self.session_dir / "ordering_verification.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["ordering_verification"] = out_json
+        violations = result.get("violations", [])
+        if violations:
+            raise RuntimeError(f"ordering violations detected: {violations[:3]}")
+        return {
+            "consumed": result.get("consumed", 0),
+            "partitions_seen": result.get("partitions_seen", []),
+            "violations": 0,
+            "ok": result.get("ok", False),
+        }
+
+    def _fan_out(self) -> dict[str, Any]:
+        """Deliverable 3: fan-out — multiple concurrent consumers each receive every
+        published message via distinct subscriptions (proposal §4.3)."""
+        assert self.session_dir is not None
+        topic = self._session_topic_fqn()
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "fan-out-demo",
+                "--topic",
+                topic,
+                "--consumers",
+                "3",
+                "--messages",
+                "6",
+                "--timeout-ms",
+                "8000",
+                "--subscription-prefix",
+                f"showcase-fanout-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "fan_out_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["fan_out_result"] = out_json
+        if not result.get("ok", False):
+            errors = result.get("errors", [])
+            raise RuntimeError(f"fan-out demo failed: {errors}")
+        return {
+            "produced": result.get("produced", 0),
+            "consumers": len(result.get("results", [])),
+            "ok": True,
+        }
+
+    def _load_balance(self) -> dict[str, Any]:
+        """Deliverable 6 (standalone slice): competing consumers share work on a subscription.
+
+        Full coordinator-driven partition rebalance when brokers join/leave is a multi-broker
+        cluster concern (Apache Pulsar); this stage demonstrates consumer-side balance only.
+        """
+        assert self.session_dir is not None
+        topic = self._session_topic_fqn()
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "load-balance-demo",
+                "--topic",
+                topic,
+                "--consumers",
+                "3",
+                "--messages",
+                "18",
+                "--timeout-ms",
+                "3000",
+                "--overall-timeout-ms",
+                "20000",
+                "--subscription-prefix",
+                f"showcase-lb-{self.session_token}",
+            ]
+        )
+        out_json = self.session_dir / "load_balance_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["load_balance_result"] = out_json
+        if not result.get("ok", False):
+            errors = result.get("errors", [])
+            raise RuntimeError(f"load-balance demo failed: {errors}")
+        return {
+            "produced": result.get("produced", 0),
+            "unique_consumed_total": result.get("unique_consumed_total", 0),
+            "consumer_breakdown": [
+                {"consumer": r["consumer"].split("-")[-1], "consumed": r["consumed"]}
+                for r in result.get("results", [])
+            ],
+            "ok": True,
+        }
+
+    def _durable_subscription(self) -> dict[str, Any]:
+        """Deliverable 7: durable subscriptions — consumer offset is persisted so subscribers
+        resume from last ACK'd position after disconnect (proposal §4.7)."""
+        assert self.session_dir is not None
+        # Use a fresh topic to ensure message counts are predictable and not skewed by earlier stages.
+        topic_name = f"{self.topic_session}-durable"
+        self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "bootstrap",
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--topic",
+                topic_name,
+                "--partitions",
+                "1",
+            ]
+        )
+        topic_fqn = f"persistent://{self.tenant}/{self.namespace}/{topic_name}"
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "durable-subscription-demo",
+                "--topic",
+                topic_fqn,
+                "--subscription",
+                f"showcase-durable-{self.session_token}",
+                "--first-batch",
+                "12",
+                "--first-consume",
+                "4",
+                "--second-batch",
+                "6",
+                "--timeout-ms",
+                "8000",
+            ]
+        )
+        out_json = self.session_dir / "durable_subscription_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["durable_subscription_result"] = out_json
+        if not result.get("ok", False):
+            raise RuntimeError("durable subscription demo failed — cursor did not resume correctly")
+        return {
+            "produced_first": result.get("produced_first", 0),
+            "consumed_first": result.get("consumed_first", 0),
+            "produced_second": result.get("produced_second", 0),
+            "consumed_after_restart": result.get("consumed_after_restart", 0),
+            "expected_remaining": result.get("expected_remaining", 0),
+            "ok": True,
+        }
+
+    def _retention_policy(self) -> dict[str, Any]:
+        """Deliverable 8: message retention policies — time-based + size-based retention
+        configured on namespace, read-back verifies admin round-trip (proposal §4.8)."""
+        assert self.session_dir is not None
+        result = self._run_cmd(
+            [
+                "python",
+                "-m",
+                "pulsar_lab.cli",
+                "--output",
+                "json",
+                "retention-policy-demo",
+                "--tenant",
+                self.tenant,
+                "--namespace",
+                self.namespace,
+                "--time-minutes",
+                "60",
+                "--size-mb",
+                "512",
+            ]
+        )
+        out_json = self.session_dir / "retention_policy_result.json"
+        out_json.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        self.artifacts["retention_policy_result"] = out_json
+        if not result.get("ok", False):
+            errors = result.get("errors", [])
+            raise RuntimeError(f"retention policy demo failed: {errors}")
+        retention = result.get("retention") or {}
+        return {
+            "retention_time_minutes": retention.get("retentionTimeInMinutes"),
+            "retention_size_mb": retention.get("retentionSizeInMB"),
+            "ok": True,
+        }
+
     def _write_report(self) -> dict[str, Any]:
         assert self.session_dir is not None
         report_path = self.session_dir / "DEMO_REPORT.md"
@@ -445,6 +765,16 @@ class ShowcaseRunner:
                 "Verify topic permissions and broker connectivity.",
                 "Retry the run after `make showcase` reset.",
             ],
+            "message_persistence": [
+                "Confirm the Pulsar container name matches `persistence-demo` default (`pulsar-standalone`).",
+                "Ensure Docker can restart the broker container without permission errors.",
+                "Run `pulsar-lab persistence-demo` manually with --output pretty for details.",
+            ],
+            "fault_tolerance": [
+                "Same as persistence: Docker must be able to restart `pulsar-standalone`.",
+                "If the broker is slow to restart, increase `--health-timeout-seconds` on the CLI demo.",
+                "Run `pulsar-lab fault-tolerance-demo` manually with --output pretty for details.",
+            ],
             "typed_schema_path": [
                 "Verify typed topic bootstrap completed.",
                 "Check schema-related command output in session artifacts.",
@@ -465,6 +795,31 @@ class ShowcaseRunner:
                 "Verify snapshots file format and values.",
                 "Run guardrail eval manually to inspect raw output.",
             ],
+            "verify_ordering": [
+                "Ensure the bootstrap topic has enough partitions (--partitions 4).",
+                "Check that earlier produce stages succeeded and messages are present.",
+                "Run `pulsar-lab verify-ordering` manually with --output pretty for details.",
+            ],
+            "fan_out": [
+                "Ensure all consumers can subscribe; check broker connection limits.",
+                "Reduce --consumers count or --messages if broker is under memory pressure.",
+                "Run `pulsar-lab fan-out-demo` manually with --output pretty for details.",
+            ],
+            "load_balance": [
+                "Increase --overall-timeout-ms if all messages were not consumed in time.",
+                "Verify broker partitions are reachable from each consumer thread.",
+                "Run `pulsar-lab load-balance-demo` manually with --output pretty for details.",
+            ],
+            "durable_subscription": [
+                "Verify topic has messages; check that the first-consume batch completed.",
+                "Ensure no other consumer holds the exclusive subscription cursor.",
+                "Run `pulsar-lab durable-subscription-demo` manually for details.",
+            ],
+            "retention_policy": [
+                "Confirm the Pulsar admin API supports the retention endpoint for your version.",
+                "Check that tenant/namespace were created successfully in the bootstrap stage.",
+                "Run `pulsar-lab retention-policy-demo` manually with --output pretty for details.",
+            ],
         }
         return action_map.get(stage_name, ["Reset session and rerun showcase."])
 
@@ -481,7 +836,14 @@ class ShowcaseRunner:
         stage_defs = [
             ("preflight", "Environment is demo-ready and recoverable.", self._preflight),
             ("bootstrap", "Tenant/namespace/topic are provisioned.", self._bootstrap),
-            ("json_roundtrip", "Core produce/consume path works end-to-end.", self._json_roundtrip),
+            ("json_roundtrip", "Topic-based messaging: named topic, live subscribers (proposal D1).", self._json_roundtrip),
+            ("message_persistence", "Messages survive broker restart; no loss after recovery (proposal D2).", self._message_persistence),
+            ("fan_out", "Fan-out: 3 independent subscribers each receive all messages (proposal D3).", self._fan_out),
+            ("verify_ordering", "Broker-assigned order per partition verified at consumer (proposal D4).", self._verify_ordering),
+            ("fault_tolerance", "After broker restart, consumer resumes without dup/loss (proposal D5).", self._fault_tolerance),
+            ("load_balance", "Work spread across competing consumers on a shared subscription (proposal D6).", self._load_balance),
+            ("durable_subscription", "Consumer cursor persists; resume after disconnect (proposal D7).", self._durable_subscription),
+            ("retention_policy", "Time + size retention configured and read back (proposal D8).", self._retention_policy),
             ("typed_schema_path", "Typed schema producer/consumer path is validated.", self._typed_schema_path),
             ("capstone_produce", "Adaptive routing + SLO guardrails run on live traffic.", self._capstone_produce),
             ("flight_replay", "Incident timeline is replayable and explainable.", self._flight_replay),
@@ -631,260 +993,9 @@ class ShowcaseApp:
         return "\n".join(lines[-tail:]) + ("\n" if lines else "")
 
 
-def _index_html() -> str:
-    return """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pulsar Lab Showcase</title>
-  <style>
-    :root{
-      --bg:#0b1020; --panel:#121a35; --panel2:#0a122a; --border:#263158; --text:#e8ecff; --muted:#8f9bbf;
-      --ok:#57e389; --warn:#f6d32d; --run:#8cc2ff; --fail:#ff6b6b;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    }
-    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:22px;background:var(--bg);color:var(--text)}
-    h1{margin:0 0 6px;font-size:22px}
-    p{margin:6px 0 0;color:var(--muted)}
-    .topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-    .btn{padding:10px 14px;border-radius:10px;border:1px solid transparent;cursor:pointer;font-weight:800}
-    .btn.start{background:var(--ok);color:#081316}
-    .btn.reset{background:var(--warn);color:#1a1400}
-    .btn.ghost{background:transparent;border-color:var(--border);color:var(--text)}
-    .pill{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
-    .pill.ok{color:var(--ok);border-color:rgba(87,227,137,.35)}
-    .pill.fail{color:var(--fail);border-color:rgba(255,107,107,.35)}
-    .pill.run{color:var(--run);border-color:rgba(140,194,255,.35)}
-    .pill.pending{color:var(--muted)}
-    .layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-    @media (max-width: 980px){ .layout{grid-template-columns:1fr} }
-    .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px}
-    .card h3{margin:0 0 10px;font-size:14px;letter-spacing:.2px}
-    .muted{color:var(--muted)}
-    code,pre{background:var(--panel2);border-radius:12px;padding:10px;display:block;overflow:auto;border:1px solid rgba(38,49,88,.55)}
-    pre{max-height:320px}
-    .mono{font-family:var(--mono)}
-    a{color:#90c2ff}
-    .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-    .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px}
-    .kv b{color:var(--muted);font-weight:700}
-    .progress{height:10px;background:#0a1023;border:1px solid rgba(38,49,88,.65);border-radius:999px;overflow:hidden}
-    .progress > div{height:100%;background:linear-gradient(90deg, rgba(87,227,137,.95), rgba(140,194,255,.95));width:0%}
-    details.stage{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:10px 0}
-    details.stage summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
-    details.stage summary::-webkit-details-marker{display:none}
-    .stepno{width:34px;height:28px;border-radius:10px;display:flex;align-items:center;justify-content:center;
-      background:#0a1023;border:1px solid rgba(38,49,88,.65);color:var(--muted);font-weight:800}
-    .stitle{font-weight:900}
-    .smeta{margin-left:auto;display:flex;align-items:center;gap:8px}
-    .note{margin-top:10px;color:var(--muted)}
-    .note b{color:var(--text)}
-    .twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    @media (max-width: 980px){ .twocol{grid-template-columns:1fr} }
-    .small{font-size:12px}
-    .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .input{background:#0a1023;border:1px solid rgba(38,49,88,.65);color:var(--text);border-radius:10px;padding:8px 10px}
-  </style>
-</head>
-<body>
-  <div class="topbar">
-    <div style="flex:1 1 auto">
-      <h1>Pulsar Capstone Showcase</h1>
-      <p>Presenter-friendly live demo: data plane + control plane + artifacts + recovery.</p>
-    </div>
-    <button class="btn start" onclick="startRun()">Start</button>
-    <button class="btn reset" onclick="resetRun()">Reset</button>
-    <button class="btn ghost" onclick="refresh()">Refresh</button>
-    <span class="pill pending" id="statusPill">idle</span>
-  </div>
-
-  <div class="layout">
-    <div class="twocol" style="grid-column:1 / -1">
-      <div class="card" id="meta"></div>
-      <div class="card" id="map"></div>
-    </div>
-    <div class="card" id="recovery"></div>
-    <div class="card" id="artifacts"></div>
-    <div class="card" id="trace"></div>
-  </div>
-
-  <div id="stages" style="margin-top:10px"></div>
-
-  <script>
-    async function api(path, opts){
-      const r=await fetch(path,opts);
-      if(!r.ok){ throw new Error(await r.text()) }
-      return r.headers.get('content-type')?.includes('application/json') ? r.json() : r.text();
-    }
-    function escapeHtml(s){
-      return String(s)
-        .replaceAll('&','&amp;')
-        .replaceAll('<','&lt;')
-        .replaceAll('>','&gt;')
-        .replaceAll('\"','&quot;')
-        .replaceAll(\"'\",'&#39;');
-    }
-    async function startRun(){ await api('/api/start',{method:'POST'}); await refresh(); }
-    async function resetRun(){ await api('/api/reset',{method:'POST'}); await refresh(); }
-    function klass(s){ if(s==='success') return 'ok'; if(s==='failed') return 'fail'; if(s==='running') return 'run'; return 'pending'; }
-    function fmtDurMs(started, finished){
-      if(!started) return '';
-      const a=Date.parse(started); const b=finished?Date.parse(finished):Date.now();
-      if(!Number.isFinite(a)||!Number.isFinite(b)) return '';
-      const ms=Math.max(0, b-a);
-      if(ms<1000) return ms+'ms';
-      const s=(ms/1000);
-      if(s<60) return s.toFixed(1)+'s';
-      const m=Math.floor(s/60), rs=(s%60).toFixed(0).padStart(2,'0');
-      return m+'m'+rs+'s';
-    }
-    const NAME_MAP = {
-      preflight: "Preflight checks",
-      bootstrap: "Bootstrap tenant/namespace/topic",
-      json_roundtrip: "JSON produce/consume roundtrip",
-      typed_schema_path: "Typed schema producer/consumer",
-      capstone_produce: "Capstone: adaptive + guardrail",
-      flight_replay: "Replay captured timeline",
-      schema_risk_scan: "Schema risk blast-radius scan",
-      slo_guardrail_eval: "Repro guardrail decisions",
-      final_summary: "Final recap report"
-    };
-    const PRESENTER_NOTES = {
-      preflight: "Proves demo environment is recoverable (Docker + deps + readiness).",
-      bootstrap: "Proves we can provision control-plane entities (tenant/ns/topic).",
-      json_roundtrip: "Proves basic data-plane correctness (producer → broker → consumer).",
-      typed_schema_path: "Proves typed schema path works and enforces structure.",
-      capstone_produce: "Proves control-plane safeguards: hot-key sharding + SLO actions + recording.",
-      flight_replay: "Proves incidents are replayable and explainable from a timeline.",
-      schema_risk_scan: "Proves schema changes are assessed before rollout (blast radius).",
-      slo_guardrail_eval: "Proves decisions are reproducible from snapshots (determinism).",
-      final_summary: "Leaves artifacts you can show/submit and re-run later."
-    };
-
-    let FOLLOW=true;
-    async function showArtifact(name){
-      const txt=await api('/api/artifact?name='+encodeURIComponent(name));
-      const header='<div class=\"toolbar\"><b>Artifact:</b> <span class=\"mono\">'+escapeHtml(name)+'</span>'+
-        '<a class=\"pill\" style=\"text-decoration:none\" target=\"_blank\" href=\"/api/artifact?name='+encodeURIComponent(name)+'\">open</a>'+
-        '<button class=\"btn ghost\" style=\"padding:6px 10px\" onclick=\"renderArtifactList()\">back</button></div>';
-      document.getElementById('artifacts').innerHTML='<h3>Artifacts</h3>'+header+'<pre>'+escapeHtml(txt)+'</pre>';
-    }
-    function renderArtifactListFromState(st){
-      const entries=Object.entries(st.artifacts||{});
-      if(!entries.length){
-        document.getElementById('artifacts').innerHTML='<h3>Artifacts</h3><div class=\"muted\">No artifacts yet. Start the run.</div>';
-        return;
-      }
-      const links=entries.sort((a,b)=>a[0].localeCompare(b[0])).map(([n,p]) =>
-        '<li><a href=\"#\" onclick=\"showArtifact(\\''+escapeHtml(n)+'\\');return false;\">'+escapeHtml(n)+'</a>'+
-        ' <span class=\"muted small\">'+escapeHtml(p)+'</span></li>'
-      ).join('');
-      document.getElementById('artifacts').innerHTML=
-        '<h3>Artifacts</h3>'+
-        '<div class=\"muted small\">Click an artifact to preview; use “open” to open raw output in a new tab.</div>'+
-        '<ul>'+links+'</ul>';
-    }
-    async function renderArtifactList(){
-      const st=await api('/api/status');
-      renderArtifactListFromState(st);
-    }
-
-    async function refresh(){
-      const st=await api('/api/status');
-      const total=(st.stages||[]).length || 1;
-      const done=(st.stages||[]).filter(s=>s.status==='success').length;
-      const runningIdx=(st.stages||[]).findIndex(s=>s.status==='running');
-      const pct=Math.round((done/total)*100);
-
-      const pill=document.getElementById('statusPill');
-      pill.className='pill '+klass(st.status);
-      pill.textContent=st.status;
-
-      const progBar='<div class=\"progress\" title=\"'+pct+'%\"><div style=\"width:'+pct+'%\"></div></div>';
-      document.getElementById('meta').innerHTML=
-        '<h3>Session</h3>'+
-        '<div class=\"kv\">'+
-          '<b>Status</b><div><span class=\"pill '+klass(st.status)+'\">'+escapeHtml(st.status)+'</span></div>'+
-          '<b>Progress</b><div>'+done+'/'+total+' ('+pct+'%)'+progBar+'</div>'+
-          '<b>Session dir</b><div class=\"mono small\">'+escapeHtml(st.session_dir||'n/a')+'</div>'+
-          '<b>Trace log</b><div class=\"mono small\">'+escapeHtml(st.log_file||'n/a')+'</div>'+
-          '<b>Error</b><div class=\"small\">'+escapeHtml(st.error||'none')+'</div>'+
-        '</div>'+
-        '<div class=\"row\" style=\"margin-top:10px\">'+
-          '<label class=\"pill pending\"><input type=\"checkbox\" '+(FOLLOW?'checked':'')+' onchange=\"FOLLOW=this.checked\"/> follow</label>'+
-          '<span class=\"pill pending\">refresh: 2s</span>'+
-        '</div>';
-
-      const mapRows=(st.stages||[]).map((s,i)=>{
-        const nm=(NAME_MAP[s.name]||s.name);
-        const dur=fmtDurMs(s.started_at, s.finished_at);
-        return '<li><span class=\"pill '+klass(s.status)+'\">'+escapeHtml(s.status)+'</span> '+
-          '<b>'+(i+1)+'. '+escapeHtml(nm)+'</b> <span class=\"muted small\">'+escapeHtml(dur)+'</span></li>';
-      }).join('');
-      document.getElementById('map').innerHTML=
-        '<h3>Demo map</h3>'+
-        '<div class=\"muted small\">This is your live checklist. Expand the running step below to narrate.</div>'+
-        '<ol style=\"padding-left:18px;margin:8px 0\">'+mapRows+'</ol>';
-
-      const recover=(st.recovery_actions||[]).length
-        ? (st.recovery_actions||[]).map(x=>'<li>'+escapeHtml(x)+'</li>').join('')
-        : '<li class=\"muted\">None needed.</li>';
-      document.getElementById('recovery').innerHTML=
-        '<h3>Recovery actions</h3>'+
-        '<div class=\"muted small\">If a stage fails, read this list out loud and apply one fix.</div>'+
-        '<ul style=\"padding-left:18px;margin:8px 0\">'+recover+'</ul>';
-
-      if(!document.getElementById('artifacts').innerHTML.includes('Artifact:')){
-        renderArtifactListFromState(st);
-      }
-
-      const tailEl=document.getElementById('traceTail');
-      const tailN = Number(tailEl ? tailEl.value : 120) || 120;
-      let traceTxt='';
-      try { traceTxt = await api('/api/trace?tail='+encodeURIComponent(tailN)); } catch(e){ traceTxt = 'Trace unavailable: '+e; }
-      document.getElementById('trace').innerHTML=
-        '<h3>Trace tail</h3>'+
-        '<div class=\"toolbar\">'+
-          '<span class=\"muted small\">Last</span> <input id=\"traceTail\" class=\"input\" style=\"width:80px\" value=\"'+tailN+'\" />'+
-          '<span class=\"muted small\">lines</span>'+
-          '<button class=\"btn ghost\" style=\"padding:6px 10px\" onclick=\"refresh()\">refresh</button>'+
-        '</div>'+
-        '<pre class=\"small\">'+escapeHtml(traceTxt||'')+'</pre>';
-
-      const cards=(st.stages||[]).map((s,i)=>{
-        const nm=(NAME_MAP[s.name]||s.name);
-        const status=klass(s.status);
-        const dur=fmtDurMs(s.started_at, s.finished_at);
-        const open = (s.status==='running') || (st.status==='failed' && s.status==='failed');
-        const note = PRESENTER_NOTES[s.name] || '';
-        return '<details class=\"stage\" '+(open?'open':'')+' id=\"step-'+(i+1)+'\">'+
-          '<summary>'+
-            '<div class=\"stepno\">'+(i+1)+'</div>'+
-            '<div><div class=\"stitle\">'+escapeHtml(nm)+'</div><div class=\"muted small\">'+escapeHtml(s.what_this_proves||'')+'</div></div>'+
-            '<div class=\"smeta\">'+
-              '<span class=\"pill '+status+'\">'+escapeHtml(s.status)+'</span>'+
-              '<span class=\"pill pending\">'+escapeHtml(dur||'')+'</span>'+
-            '</div>'+
-          '</summary>'+
-          '<div class=\"note\"><b>Presenter note:</b> '+escapeHtml(note)+'</div>'+
-          '<div class=\"note\"><b>Details:</b></div>'+
-          '<pre class=\"small\">'+escapeHtml(JSON.stringify(s.details||{}, null, 2))+'</pre>'+
-          '<div class=\"note\"><b>Error:</b> '+escapeHtml(s.error||'none')+'</div>'+
-        '</details>';
-      }).join('');
-      document.getElementById('stages').innerHTML=cards;
-
-      if(FOLLOW && runningIdx >= 0){
-        const el=document.getElementById('step-'+(runningIdx+1));
-        if(el){ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }
-      }
-    }
-    setInterval(refresh, 2000);
-    refresh();
-  </script>
-</body>
-</html>"""
+# NOTE: _index_html() was removed — the showcase HTTP server serves the full
+# web UI from web/index.html (static files under src/pulsar_lab/web/).
+# See serve_showcase() / Handler._serve_static() below.
 
 
 def serve_showcase(
